@@ -6,7 +6,7 @@ extends Sprite2D
 
 signal died(wolf: Node2D, prop_id: String)
 
-enum State { IDLE, WALK, FOOD, EAT, HUNT, FIGHT }
+enum State { IDLE, WALK, FOOD, EAT, HUNT, FIGHT, FOLLOW }
 
 const SHEET: Texture2D = preload("res://assets/wolf.png")
 const Health := preload("res://health.gd")
@@ -19,6 +19,8 @@ const SEEK_RANGE := 650.0
 const REACH := 26.0
 const EAT_TIME := 1.5
 const BITE_INTERVAL := 0.8
+const FRIENDLY_TIME := 60.0
+const FOLLOW_STOP := 70.0
 const HUNGER_MIN := 40.0
 const HUNGER_MAX := 80.0
 const AGGRO_TIME := 8.0
@@ -26,6 +28,9 @@ const AGGRO_RANGE := 700.0
 const BASE_Y := -7.0
 
 var home: Node2D
+var diet := "meat" # what feeds it (ItemData.food)
+var friend: Node2D = null # the one who fed it
+var friendly_left := 0.0 # seconds it stays friendly (follows `friend`)
 var state := State.IDLE
 var hp: int = DATA.hit_points
 var cleared := false # dead
@@ -49,7 +54,7 @@ func _init() -> void:
 
 
 func tooltip_title() -> String:
-	return "Wolf (%s)" % Health.label(hp, DATA.hit_points)
+	return "Wolf (%s%s)" % [Health.label(hp, DATA.hit_points), ", friendly" if is_friendly() else ""]
 
 
 func hover_contains(p: Vector2) -> bool:
@@ -60,8 +65,9 @@ func contains_point(p: Vector2) -> bool:
 	return not cleared and hover_contains(p)
 
 
-## Called by whoever is about to hit it: the wolf will go after them.
+## Called by whoever is about to hit it: the wolf will go after them (and stops being friendly).
 func attacked_by(attacker: Node2D) -> void:
+	friendly_left = 0.0
 	aggro = attacker
 	aggro_left = AGGRO_TIME
 
@@ -85,6 +91,17 @@ func hit() -> bool:
 
 func _alive(n) -> bool: # untyped: n may be an already freed object
 	return is_instance_valid(n) and not n.is_queued_for_deletion() and not ("cleared" in n and n.cleared)
+
+
+func is_friendly() -> bool:
+	return friendly_left > 0.0 and is_instance_valid(friend)
+
+
+## Fed by `feeder`: friendly for FRIENDLY_TIME more seconds, and no longer hungry.
+func feed(feeder: Node2D) -> void:
+	friend = feeder
+	friendly_left += FRIENDLY_TIME
+	hunger_left = randf_range(HUNGER_MIN, HUNGER_MAX)
 
 
 func is_hungry() -> bool:
@@ -138,6 +155,15 @@ func _process(delta: float) -> void:
 	var hopping := false
 	if state != State.EAT:
 		hunger_left -= delta
+	if friendly_left > 0.0:
+		friendly_left -= delta
+		aggro = null # a friend doesn't fight its friend
+		if state != State.FOLLOW and is_friendly():
+			state = State.FOLLOW
+			target = null
+	if state == State.FOLLOW and not is_friendly():
+		state = State.IDLE
+		friendly_left = 0.0
 	# Fight back against whoever hit it.
 	if aggro != null:
 		aggro_left -= delta
@@ -168,6 +194,12 @@ func _process(delta: float) -> void:
 				if _step_to(dest, WALK_SPEED, delta):
 					state = State.IDLE
 					pause_left = randf_range(1.0, 4.0)
+		State.FOLLOW:
+			var off := position - friend.position
+			var d := off.length()
+			if d > FOLLOW_STOP + 8.0:
+				hopping = true
+				_step_to(friend.position + (off / d) * FOLLOW_STOP, RUN_SPEED if d > 240.0 else WALK_SPEED * 2.4, delta)
 		State.FOOD:
 			if not _alive(target):
 				state = State.IDLE

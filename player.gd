@@ -45,6 +45,7 @@ var phase := 0.0
 
 var attack_target: Node2D = null # tree (with the axe) or boulder (with the pickaxe) being worked on
 var attack_tool := ""
+var feeding := false # the 'attack' is really feeding the animal the item in hand
 var world: Node # main: asked whether an acorn can be planted at a spot
 var planting := false # walking to / bowing at a spot to plant an acorn
 var plant_pos := Vector2.ZERO
@@ -91,6 +92,17 @@ func _try_attack(p: Vector2) -> void:
 		return
 	var tool: String = inventory.selected_item() # "" when the slot is empty
 	var data: Resource = Data.item(tool) if tool != "" else null
+	if data != null and data.food != "":
+		var animal := _target_at(p, ["animals"])
+		if animal != null and animal.diet == data.food: # food it eats: feed it instead of fighting
+			feeding = true
+			attack_target = animal
+			attack_tool = tool
+			chop_t = 0.0
+			hit_done = false
+			_approach_attack_target()
+			return
+	feeding = false
 	if data != null and data.plants != "":
 		_try_plant(p)
 		return
@@ -150,6 +162,7 @@ func _approach_attack_target() -> void:
 
 
 func _cancel_attack() -> void:
+	feeding = false
 	planting = false
 	attack_target = null
 	chop_t = 0.0
@@ -166,6 +179,12 @@ func _target_at(p: Vector2, groups: Array) -> Node2D:
 			if best == null or t.position.y > best.position.y:
 				best = t
 	return best
+
+
+## Whether the item in hand is food of this kind ("plant", "meat"): animals don't fear someone offering it.
+func offers_food(diet: String) -> bool:
+	var item: String = inventory.selected_item() if inventory != null else ""
+	return item != "" and Data.item(item).food == diet
 
 
 ## An animal bit the player: loses a hit point and is knocked back; the player walks back to keep
@@ -228,6 +247,11 @@ func _chop(delta: float) -> void:
 	sprite.rotation = dir * _swing_angle(k) * CHOP_LEAN
 	if not hit_done and k >= CHOP_HIT_AT:
 		hit_done = true
+		if feeding:
+			attack_target.feed(self)
+			inventory.consume_selected()
+			_cancel_attack()
+			return
 		if attack_target.has_method("attacked_by"):
 			attack_target.attacked_by(self) # animals fight back
 		if attack_target.hit(): # felled a tree or cleared a stump: done

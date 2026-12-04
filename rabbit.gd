@@ -7,7 +7,7 @@ extends Sprite2D
 
 signal died(rabbit: Node2D, prop_id: String)
 
-enum State { IDLE, WALK, FOOD, EAT, ATTACK, FLEE }
+enum State { IDLE, WALK, FOOD, EAT, ATTACK, FLEE, FOLLOW }
 
 const SHEET: Texture2D = preload("res://assets/rabbit.png")
 const Health := preload("res://health.gd")
@@ -22,11 +22,17 @@ const EAT_TIME := 1.2
 const ATTACK_INTERVAL := 0.7
 const FLEE_SPEED := 175.0
 const SCARE_RANGE := 110.0 # a living non-rabbit this close sends it back to its burrow
+const FRIENDLY_TIME := 60.0
+const FOLLOW_STOP := 60.0 # a friendly rabbit stops this far from the one it follows
 const HUNGER_MIN := 30.0
 const HUNGER_MAX := 60.0
 const BASE_Y := -7.0 # sprite offset when on the ground
 
 var home: Node2D
+const DIET := "plant"
+var diet := DIET # what feeds it (ItemData.food)
+var friend: Node2D = null # the one who fed it
+var friendly_left := 0.0 # seconds it stays friendly (follows `friend`)
 var hp: int = DATA.hit_points
 var cleared := false # dead
 var state := State.IDLE
@@ -48,11 +54,27 @@ func _init() -> void:
 
 
 func tooltip_title() -> String:
-	return "Rabbit (%s)" % Health.label(hp, DATA.hit_points)
+	return "Rabbit (%s%s)" % [Health.label(hp, DATA.hit_points), ", friendly" if is_friendly() else ""]
 
 
 func hover_contains(p: Vector2) -> bool:
 	return Rect2(position + Vector2(-18, -30), Vector2(36, 34)).has_point(p)
+
+
+func is_friendly() -> bool:
+	return friendly_left > 0.0 and is_instance_valid(friend)
+
+
+## Fed by `feeder`: friendly for FRIENDLY_TIME more seconds, and no longer hungry.
+func feed(feeder: Node2D) -> void:
+	friend = feeder
+	friendly_left += FRIENDLY_TIME
+	hunger_left = randf_range(HUNGER_MIN, HUNGER_MAX)
+
+
+## Anyone who hits a rabbit loses its trust.
+func attacked_by(_attacker: Node2D) -> void:
+	friendly_left = 0.0
 
 
 func contains_point(p: Vector2) -> bool:
@@ -109,6 +131,10 @@ func _find_food() -> Node2D:
 func _threatened(range: float) -> bool:
 	var sq := range * range
 	for n in get_tree().get_nodes_in_group("living"):
+		if n == friend and is_friendly():
+			continue # it trusts whoever fed it
+		if n.has_method("offers_food") and n.offers_food(diet):
+			continue # someone holding food it likes isn't scary
 		if not n.is_in_group("rabbits") and position.distance_squared_to((n as Node2D).position) < sq:
 			return true
 	return false
@@ -132,6 +158,14 @@ func _step_to(p: Vector2, speed: float, delta: float) -> bool:
 
 func _process(delta: float) -> void:
 	var hopping := false
+	if friendly_left > 0.0:
+		friendly_left -= delta
+		if state == State.IDLE or state == State.WALK or state == State.FOOD or state == State.EAT or state == State.ATTACK:
+			state = State.FOLLOW
+			target = null
+	if state == State.FOLLOW and not is_friendly():
+		state = State.IDLE
+		friendly_left = 0.0
 	if state != State.FLEE and _threatened(SCARE_RANGE):
 		state = State.FLEE
 		target = null
@@ -163,6 +197,12 @@ func _process(delta: float) -> void:
 				remove_from_group("rabbits")
 				remove_from_group("living")
 				queue_free()
+		State.FOLLOW:
+			var off := position - friend.position
+			var d := off.length()
+			if d > FOLLOW_STOP + 8.0:
+				hopping = true
+				_step_to(friend.position + (off / d) * FOLLOW_STOP, RUN_SPEED if d > 220.0 else WALK_SPEED * 2.2, delta)
 		State.FOOD:
 			if not is_instance_valid(target) or target.is_queued_for_deletion() or (not _is_item(target) and target.cleared):
 				state = State.IDLE
