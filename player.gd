@@ -4,6 +4,7 @@ extends Node2D
 ## the axe selected to walk up to it and chop it down.
 
 signal target_set(pos: Vector2)
+signal health_changed
 
 const SPEED := 220.0
 const FRAME_H := 28
@@ -21,6 +22,9 @@ const TOOL_TARGETS := {"axe": ["trees", "bush_wood"], "pickaxe": ["boulders"]}
 ## Foraging works with anything in hand.
 const FORAGE_GROUPS := ["plants", "berry_bushes", "animals"] # animals: fight them bare-handed
 const KNOCKBACK := 48.0
+const MAX_HP := 8 # shown as Healthy / Scratched / Wounded / Dying (see health.gd)
+const REGEN_DELAY := 10.0 # seconds without being hit before health comes back
+const REGEN_EVERY := 6.0 # then one hit point per this many seconds
 const Data := preload("res://data/data.gd")
 const PLANT_TIME := 0.5 # seconds to plant an acorn
 const PLANT_REACH := 48.0 # how close the player must stand to plant
@@ -29,6 +33,10 @@ const MAGNET_RANGE := 80.0
 const MAGNET_SPEED := 260.0
 
 var inventory: Node
+var hp := MAX_HP
+var since_hit := 0.0
+var regen_t := 0.0
+var spawn_point := Vector2.ZERO # where the player comes back after dying
 var world_rect := Rect2(-1e9, -1e9, 2e9, 2e9) # set by main; keeps the player inside the world
 var holding := false # left button held in the world: keep walking toward the cursor
 var target := Vector2.ZERO
@@ -160,8 +168,21 @@ func _target_at(p: Vector2, groups: Array) -> Node2D:
 	return best
 
 
-## An animal bit the player: knocked back (there is no health yet); the player walks back to keep fighting.
-func take_hit(from: Vector2) -> void:
+## An animal bit the player: loses a hit point and is knocked back; the player walks back to keep
+## fighting. At 0 the player wakes up again at the spawn point with full health.
+func take_hit(from: Vector2, damage := 1) -> void:
+	hp -= damage
+	since_hit = 0.0
+	regen_t = 0.0
+	if hp <= 0:
+		hp = MAX_HP
+		_cancel_attack()
+		position = spawn_point
+		target = position
+		moving = false
+		health_changed.emit()
+		return
+	health_changed.emit()
 	var away := position - from
 	position += (away.normalized() if away.length() > 0.01 else Vector2.DOWN) * KNOCKBACK
 	sprite.modulate = Color(1.0, 0.45, 0.45)
@@ -218,6 +239,14 @@ func _chop(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if hp < MAX_HP:
+		since_hit += delta
+		if since_hit >= REGEN_DELAY:
+			regen_t += delta
+			if regen_t >= REGEN_EVERY:
+				regen_t = 0.0
+				hp += 1
+				health_changed.emit()
 	# Held button: follow the cursor, even while the camera scrolls under a still mouse.
 	if holding:
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):

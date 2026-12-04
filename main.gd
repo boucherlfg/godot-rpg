@@ -98,6 +98,7 @@ func _ready() -> void:
 	player.position = WORLD_SIZE / 2.0
 	player.inventory = inventory
 	player.world = self
+	player.spawn_point = WORLD_SIZE / 2.0
 	player.world_rect = Rect2(Vector2.ZERO, WORLD_SIZE).grow(-16.0)
 	player.target_set.connect(_on_target_set)
 	_add_camera(player)
@@ -106,6 +107,9 @@ func _ready() -> void:
 	var hud: Control = preload("res://hud.gd").new()
 	hud.inventory = inventory
 	layer.add_child(hud)
+	var health_hud: Control = preload("res://health_hud.gd").new()
+	health_hud.player = player
+	layer.add_child(health_hud)
 	hud.drop_requested.connect(_on_inventory_drop)
 	var tip: Control = preload("res://tooltip.gd").new()
 	tip.world = self

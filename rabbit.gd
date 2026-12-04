@@ -10,6 +10,7 @@ signal died(rabbit: Node2D, prop_id: String)
 enum State { IDLE, WALK, FOOD, EAT, ATTACK, FLEE }
 
 const SHEET: Texture2D = preload("res://assets/rabbit.png")
+const Health := preload("res://health.gd")
 const Data := preload("res://data/data.gd")
 const DATA: Resource = preload("res://data/props/rabbit.tres")
 const WANDER_RADIUS := 140.0
@@ -47,7 +48,7 @@ func _init() -> void:
 
 
 func tooltip_title() -> String:
-	return "Rabbit"
+	return "Rabbit (%s)" % Health.label(hp, DATA.hit_points)
 
 
 func hover_contains(p: Vector2) -> bool:
