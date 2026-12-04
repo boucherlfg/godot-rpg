@@ -2,8 +2,9 @@ extends Sprite2D
 ## A rabbit that lives at a burrow. It wanders around the burrow. Every HUNGER_MIN-HUNGER_MAX
 ## seconds it gets hungry: it goes for the nearest edible item lying around (berries, vegetables);
 ## if there are none it attacks a ripe wild plant or a berry bush until food drops, then eats that.
+## Any living thing (group "living") that is not a rabbit and gets too close scares it into running away.
 
-enum State { IDLE, WALK, FOOD, EAT, ATTACK }
+enum State { IDLE, WALK, FOOD, EAT, ATTACK, FLEE }
 
 const SHEET: Texture2D = preload("res://assets/rabbit.png")
 const Data := preload("res://data/data.gd")
@@ -14,11 +15,15 @@ const SEEK_RANGE := 500.0
 const REACH := 20.0
 const EAT_TIME := 1.2
 const ATTACK_INTERVAL := 0.7
+const FLEE_SPEED := 175.0
+const SCARE_RANGE := 110.0 # a living non-rabbit this close makes it bolt
+const SAFE_RANGE := 190.0 # it keeps running until nothing is closer than this
 const HUNGER_MIN := 30.0
 const HUNGER_MAX := 60.0
 const BASE_Y := -7.0 # sprite offset when on the ground
 
 var home: Node2D
+var world_rect := Rect2(-1e9, -1e9, 2e9, 2e9) # set by main
 var state := State.IDLE
 var dest := Vector2.ZERO
 var target: Node2D = null
@@ -33,6 +38,7 @@ var phase := 0.0
 func _init() -> void:
 	texture = SHEET
 	add_to_group("rabbits")
+	add_to_group("living")
 
 
 func tooltip_title() -> String:
@@ -72,6 +78,20 @@ func _find_food() -> Node2D:
 	return best
 
 
+## Direction to run from every living non-rabbit within `range` (zero if none are that close).
+func _flee_vector(range: float) -> Vector2:
+	var away := Vector2.ZERO
+	var sq := range * range
+	for n in get_tree().get_nodes_in_group("living"):
+		if n.is_in_group("rabbits"):
+			continue # its own kind doesn't scare it
+		var off := position - (n as Node2D).position
+		var d2 := off.length_squared()
+		if d2 < sq:
+			away += off.normalized() / maxf(sqrt(d2), 1.0) if d2 > 0.01 else Vector2.RIGHT
+	return away
+
+
 func _is_item(n: Node) -> bool:
 	return n.is_in_group("drops")
 
@@ -90,6 +110,9 @@ func _step_to(p: Vector2, speed: float, delta: float) -> bool:
 
 func _process(delta: float) -> void:
 	var hopping := false
+	if state != State.FLEE and _flee_vector(SCARE_RANGE) != Vector2.ZERO:
+		state = State.FLEE
+		target = null
 	if state != State.EAT and state != State.ATTACK:
 		hunger_left -= delta
 	match state:
@@ -112,6 +135,18 @@ func _process(delta: float) -> void:
 				if _step_to(dest, WALK_SPEED, delta):
 					state = State.IDLE
 					pause_left = randf_range(1.0, 4.0)
+		State.FLEE:
+			var away := _flee_vector(SAFE_RANGE)
+			if away == Vector2.ZERO:
+				state = State.IDLE
+				pause_left = randf_range(1.0, 2.5)
+				search_left = 0.5
+			else:
+				hopping = true
+				var step := away.normalized() * FLEE_SPEED * delta
+				flip_h = step.x < 0.0
+				position = (position + step).clamp(world_rect.position, world_rect.end)
+				phase += delta * FLEE_SPEED * 0.14
 		State.FOOD:
 			if not is_instance_valid(target) or target.is_queued_for_deletion() or (not _is_item(target) and target.cleared):
 				state = State.IDLE

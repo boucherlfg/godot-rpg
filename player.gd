@@ -48,6 +48,7 @@ var sprite := Sprite2D.new()
 
 
 func _ready() -> void:
+	add_to_group("living") # scares rabbits
 	target = position
 	sprite.texture = preload("res://assets/player.png")
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
