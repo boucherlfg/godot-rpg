@@ -1,9 +1,33 @@
 extends Sprite2D
-## A rabbit that lives at a burrow. (Behaviour comes later: for now it just sits there.)
+## A rabbit that lives at a burrow. It wanders around the burrow. Every HUNGER_MIN-HUNGER_MAX
+## seconds it gets hungry: it goes for the nearest edible item lying around (berries, vegetables);
+## if there are none it attacks a ripe wild plant or a berry bush until food drops, then eats that.
+
+enum State { IDLE, WALK, FOOD, EAT, ATTACK }
 
 const SHEET: Texture2D = preload("res://assets/rabbit.png")
+const Data := preload("res://data/data.gd")
+const WANDER_RADIUS := 140.0
+const WALK_SPEED := 55.0
+const RUN_SPEED := 120.0
+const SEEK_RANGE := 500.0
+const REACH := 20.0
+const EAT_TIME := 1.2
+const ATTACK_INTERVAL := 0.7
+const HUNGER_MIN := 30.0
+const HUNGER_MAX := 60.0
+const BASE_Y := -7.0 # sprite offset when on the ground
 
 var home: Node2D
+var state := State.IDLE
+var dest := Vector2.ZERO
+var target: Node2D = null
+var pause_left := randf_range(0.5, 3.0)
+var hunger_left := randf_range(HUNGER_MIN, HUNGER_MAX)
+var search_left := 0.0
+var eat_left := 0.0
+var attack_left := 0.0
+var phase := 0.0
 
 
 func _init() -> void:
@@ -17,3 +41,113 @@ func tooltip_title() -> String:
 
 func hover_contains(p: Vector2) -> bool:
 	return Rect2(position + Vector2(-18, -30), Vector2(36, 34)).has_point(p)
+
+
+func is_hungry() -> bool:
+	return hunger_left <= 0.0
+
+
+## Nearest edible item on the ground, else nearest ripe wild plant / berry bush (or null).
+func _find_food() -> Node2D:
+	var best: Node2D = null
+	var best_d := SEEK_RANGE * SEEK_RANGE
+	for d in get_tree().get_nodes_in_group("drops"):
+		if not Data.item(d.item).edible:
+			continue
+		var sq := position.distance_squared_to(d.position)
+		if sq < best_d:
+			best_d = sq
+			best = d
+	if best != null:
+		return best
+	best_d = SEEK_RANGE * SEEK_RANGE
+	for group in ["plants", "berry_bushes"]:
+		for n in get_tree().get_nodes_in_group(group):
+			if group == "plants" and not n.is_ripe():
+				continue
+			var sq := position.distance_squared_to(n.position)
+			if sq < best_d:
+				best_d = sq
+				best = n
+	return best
+
+
+func _is_item(n: Node) -> bool:
+	return n.is_in_group("drops")
+
+
+func _step_to(p: Vector2, speed: float, delta: float) -> bool:
+	var to := p - position
+	if to.x != 0.0:
+		flip_h = to.x < 0.0
+	if to.length() <= speed * delta:
+		position = p
+		return true
+	position += to.normalized() * speed * delta
+	phase += delta * speed * 0.14
+	return false
+
+
+func _process(delta: float) -> void:
+	var hopping := false
+	if state != State.EAT and state != State.ATTACK:
+		hunger_left -= delta
+	match state:
+		State.IDLE, State.WALK:
+			if is_hungry():
+				search_left -= delta
+				if search_left <= 0.0:
+					search_left = 2.0
+					target = _find_food()
+					if target != null:
+						state = State.FOOD
+			if state == State.IDLE:
+				pause_left -= delta
+				if pause_left <= 0.0:
+					var a := randf() * TAU
+					dest = home.position + Vector2(cos(a), sin(a)) * sqrt(randf()) * WANDER_RADIUS
+					state = State.WALK
+			elif state == State.WALK:
+				hopping = true
+				if _step_to(dest, WALK_SPEED, delta):
+					state = State.IDLE
+					pause_left = randf_range(1.0, 4.0)
+		State.FOOD:
+			if not is_instance_valid(target) or target.is_queued_for_deletion() or (not _is_item(target) and target.cleared):
+				state = State.IDLE
+				search_left = 0.3
+			else:
+				hopping = true
+				if _step_to(target.position + Vector2(0, 6), RUN_SPEED, delta) or position.distance_to(target.position) <= REACH:
+					if _is_item(target):
+						state = State.EAT
+						eat_left = EAT_TIME
+					else:
+						state = State.ATTACK
+						attack_left = ATTACK_INTERVAL
+		State.EAT:
+			eat_left -= delta
+			if eat_left <= 0.0:
+				if is_instance_valid(target) and not target.is_queued_for_deletion():
+					target.count -= 1 # one bite of the stack
+					if target.count <= 0:
+						target.remove_from_group("drops")
+						target.queue_free()
+				hunger_left = randf_range(HUNGER_MIN, HUNGER_MAX)
+				state = State.IDLE
+				pause_left = randf_range(1.0, 3.0)
+		State.ATTACK:
+			attack_left -= delta
+			if attack_left <= 0.0:
+				attack_left = ATTACK_INTERVAL
+				if not is_instance_valid(target) or target.cleared or target.hit():
+					state = State.IDLE
+					search_left = 0.6 # let the food drop, then go eat it
+	if hopping:
+		offset.y = BASE_Y - absf(sin(phase)) * 5.0
+	elif state == State.EAT:
+		offset.y = BASE_Y + absf(sin(eat_left * 14.0)) * 1.5 # nibbling
+	elif state == State.ATTACK:
+		offset.y = BASE_Y - maxf(0.0, sin(attack_left / ATTACK_INTERVAL * PI)) * 3.0
+	else:
+		offset.y = BASE_Y

@@ -12,3 +12,5 @@ extends Resource
 ## Right-clicking free ground with this item selected plants something and uses one up:
 ## "tree" (a sprout) or "bush" (a young bush). "" means it can't be planted.
 @export var plants := ""
+## Animals will eat it when hungry (berries and vegetables).
+@export var edible := false

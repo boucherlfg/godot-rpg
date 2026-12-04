@@ -9,3 +9,4 @@ icon_index = 10
 stackable = true
 tool_kind = "none"
 plants = ""
+edible = true
