@@ -7,7 +7,7 @@ const GAP := 6.0
 const MARGIN := 12.0
 const ICON_SCALE := 2.0
 
-signal drop_requested(slot: int, screen_pos: Vector2) # a stack was dragged out of the bar into the world
+signal drop_requested(slot: int, screen_pos: Vector2) # an item was dragged out of the bar into the world
 
 const DRAG_START := 6.0 # pixels the mouse must move before a press becomes a drag
 

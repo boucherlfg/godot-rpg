@@ -97,6 +97,19 @@ func take(i: int) -> Dictionary:
 	return s
 
 
+## Removes one item from slot i and returns it as a stack of 1 ({} if empty).
+func take_one(i: int) -> Dictionary:
+	var s := slots[i]
+	if s.is_empty():
+		return {}
+	var one := {"item": s["item"], "count": 1}
+	s["count"] -= 1
+	if s["count"] <= 0:
+		slots[i] = {}
+	changed.emit()
+	return one
+
+
 ## Drag-and-drop between slots: moves into an empty slot, merges equal stackable items, else swaps.
 func move(from: int, to: int) -> void:
 	if from == to:

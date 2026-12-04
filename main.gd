@@ -159,10 +159,10 @@ func _drop_items(at: Vector2, item: String, count: int) -> void:
 		tw.tween_property(drop, "position", dest, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## A stack was dragged out of the inventory: drop it on the ground toward where it was released
+## An item was dragged out of the inventory: one of the stack is dropped on the ground toward where it was released
 ## (at most DROP_REACH from the player). It can't be picked up again until the player walks away.
 func _on_inventory_drop(slot: int, _screen_pos: Vector2) -> void:
-	var s: Dictionary = inventory.take(slot)
+	var s: Dictionary = inventory.take_one(slot)
 	if s.is_empty():
 		return
 	var to := get_global_mouse_position() - player.position
