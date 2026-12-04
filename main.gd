@@ -48,6 +48,11 @@ const BURROW_COUNT := 50
 const BURROW_SPACING := 80.0
 const BURROW_SCALE := 2.0
 const RABBIT_SCALE := 2.0
+# Dens spawn wolves (see den.gd). Dens are only placed at the start of the game.
+const DEN_COUNT := 20
+const DEN_SPACING := 160.0
+const DEN_SCALE := 2.0
+const WOLF_SCALE := 2.0
 const BUSH_SCALE := 2.0 # 32x24 art, same pixel size as the trees
 
 const TreeScript := preload("res://tree.gd")
@@ -55,6 +60,8 @@ const BoulderScript := preload("res://boulder.gd")
 const BushScript := preload("res://bush.gd")
 const BurrowScript := preload("res://burrow.gd")
 const RabbitScript := preload("res://rabbit.gd")
+const DenScript := preload("res://den.gd")
+const WolfScript := preload("res://wolf.gd")
 const PlantScript := preload("res://plant.gd")
 const DropScript := preload("res://drop.gd")
 
@@ -218,6 +225,8 @@ func _spawn_trees(spawn: Vector2) -> void:
 		_add_bush(p, BushScript.Stage.BUSH)
 	for p in _scatter(rng, BURROW_COUNT, BURROW_SPACING, spawn):
 		_add_burrow(p) # rabbits only come out later, on the burrow's timer
+	for p in _scatter(rng, DEN_COUNT, DEN_SPACING, spawn):
+		_add_den(p) # same for wolves
 
 
 ## Picks `count` random world positions, each at least `spacing` from everything already
@@ -378,7 +387,36 @@ func _spawn_rabbit(burrow: Node2D) -> void:
 	rabbit.offset = Vector2(0, -7) # 16px-tall art, feet on the node origin
 	rabbit.position = burrow.position + Vector2(randf_range(-36, 36), randf_range(14, 30))
 	add_child(rabbit)
+	rabbit.died.connect(_on_animal_died)
 	burrow.rabbits.append(rabbit)
+
+
+func _add_den(p: Vector2) -> Node2D:
+	var den := DenScript.new()
+	den.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	den.scale = Vector2(DEN_SCALE, DEN_SCALE)
+	den.offset = Vector2(0, -7)
+	den.position = p
+	den.wolf_wanted.connect(_spawn_wolf)
+	add_child(den)
+	return den
+
+
+func _spawn_wolf(den: Node2D) -> void:
+	var wolf := WolfScript.new()
+	wolf.home = den
+	wolf.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	wolf.scale = Vector2(WOLF_SCALE, WOLF_SCALE)
+	wolf.offset = Vector2(0, -7)
+	wolf.position = den.position + Vector2(randf_range(-40, 40), randf_range(16, 34))
+	wolf.died.connect(_on_animal_died)
+	add_child(wolf)
+	den.wolves.append(wolf)
+
+
+## A rabbit or wolf was killed: it drops what its data file says (meat, bones, fur).
+func _on_animal_died(animal: Node2D, prop_id: String) -> void:
+	_drop_rolled(animal.position, Data.prop(prop_id))
 
 
 func _add_bush(p: Vector2, stage: int) -> Node2D:

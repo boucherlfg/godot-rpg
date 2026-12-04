@@ -19,7 +19,8 @@ const CHOP_LEAN := deg_to_rad(22.0)
 ## Which tool kind (ItemData.tool_kind) works on what: right-click a target from the group.
 const TOOL_TARGETS := {"axe": ["trees", "bush_wood"], "pickaxe": ["boulders"]}
 ## Foraging works with anything in hand.
-const FORAGE_GROUPS := ["plants", "berry_bushes"]
+const FORAGE_GROUPS := ["plants", "berry_bushes", "animals"] # animals: fight them bare-handed
+const KNOCKBACK := 48.0
 const Data := preload("res://data/data.gd")
 const PLANT_TIME := 0.5 # seconds to plant an acorn
 const PLANT_REACH := 48.0 # how close the player must stand to plant
@@ -159,6 +160,14 @@ func _target_at(p: Vector2, groups: Array) -> Node2D:
 	return best
 
 
+## An animal bit the player: knocked back (there is no health yet); the player walks back to keep fighting.
+func take_hit(from: Vector2) -> void:
+	var away := position - from
+	position += (away.normalized() if away.length() > 0.01 else Vector2.DOWN) * KNOCKBACK
+	sprite.modulate = Color(1.0, 0.45, 0.45)
+	create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.25)
+
+
 func _pick_up_drops(delta: float) -> void:
 	for d in get_tree().get_nodes_in_group("drops"):
 		var dist := position.distance_to(d.position)
@@ -198,6 +207,8 @@ func _chop(delta: float) -> void:
 	sprite.rotation = dir * _swing_angle(k) * CHOP_LEAN
 	if not hit_done and k >= CHOP_HIT_AT:
 		hit_done = true
+		if attack_target.has_method("attacked_by"):
+			attack_target.attacked_by(self) # animals fight back
 		if attack_target.hit(): # felled a tree or cleared a stump: done
 			_cancel_attack()
 			return

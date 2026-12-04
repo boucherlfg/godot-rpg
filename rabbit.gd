@@ -5,10 +5,13 @@ extends Sprite2D
 ## Any living thing (group "living") that is not a rabbit and gets too close scares it: it runs
 ## back to its burrow and disappears (the burrow sends out a new rabbit later).
 
+signal died(rabbit: Node2D, prop_id: String)
+
 enum State { IDLE, WALK, FOOD, EAT, ATTACK, FLEE }
 
 const SHEET: Texture2D = preload("res://assets/rabbit.png")
 const Data := preload("res://data/data.gd")
+const DATA: Resource = preload("res://data/props/rabbit.tres")
 const WANDER_RADIUS := 140.0
 const WALK_SPEED := 55.0
 const RUN_SPEED := 120.0
@@ -23,6 +26,8 @@ const HUNGER_MAX := 60.0
 const BASE_Y := -7.0 # sprite offset when on the ground
 
 var home: Node2D
+var hp: int = DATA.hit_points
+var cleared := false # dead
 var state := State.IDLE
 var dest := Vector2.ZERO
 var target: Node2D = null
@@ -37,6 +42,7 @@ var phase := 0.0
 func _init() -> void:
 	texture = SHEET
 	add_to_group("rabbits")
+	add_to_group("animals")
 	add_to_group("living")
 
 
@@ -48,6 +54,27 @@ func hover_contains(p: Vector2) -> bool:
 	return Rect2(position + Vector2(-18, -30), Vector2(36, 34)).has_point(p)
 
 
+func contains_point(p: Vector2) -> bool:
+	return not cleared and hover_contains(p)
+
+
+## One hit. Returns true if it killed the rabbit (it drops meat, bones and fur).
+func hit() -> bool:
+	if cleared:
+		return false
+	hp -= 1
+	modulate = Color(1.0, 0.45, 0.45)
+	create_tween().tween_property(self, "modulate", Color.WHITE, 0.2)
+	if hp > 0:
+		return false
+	cleared = true
+	for g in ["rabbits", "animals", "living"]:
+		remove_from_group(g)
+	died.emit(self, "rabbit")
+	queue_free()
+	return true
+
+
 func is_hungry() -> bool:
 	return hunger_left <= 0.0
 
@@ -57,7 +84,7 @@ func _find_food() -> Node2D:
 	var best: Node2D = null
 	var best_d := SEEK_RANGE * SEEK_RANGE
 	for d in get_tree().get_nodes_in_group("drops"):
-		if not Data.item(d.item).edible:
+		if Data.item(d.item).food != "plant":
 			continue
 		var sq := position.distance_squared_to(d.position)
 		if sq < best_d:

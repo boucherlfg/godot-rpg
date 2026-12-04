@@ -19,7 +19,7 @@ func _init() -> void:
 
 
 func live_rabbits() -> int:
-	rabbits = rabbits.filter(func(r): return is_instance_valid(r))
+	rabbits = rabbits.filter(func(r): return is_instance_valid(r) and not r.cleared)
 	return rabbits.size()
 
 
