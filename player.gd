@@ -19,8 +19,8 @@ const CHOP_HIT_AT := 0.45 # fraction of the swing at which the axe lands
 const CHOP_LEAN := deg_to_rad(22.0)
 ## Which tool kind (ItemData.tool_kind) works on what: right-click a target from the group.
 const TOOL_TARGETS := {"axe": ["trees", "bush_wood"], "pickaxe": ["boulders"]}
-## Berry bushes can be picked with anything in hand; wild plants need a tool.
-const FORAGE_GROUPS := ["berry_bushes"]
+## Wild plants and berry bushes can only be harvested with a tool in hand (not vegetables, rocks, logs...).
+const FORAGE_GROUPS := ["plants", "berry_bushes"]
 const KNOCKBACK := 48.0
 const MAX_HP := 8 # shown as Healthy / Scratched / Wounded / Dying (see health.gd)
 const REGEN_DELAY := 10.0 # seconds without being hit before health comes back
@@ -106,10 +106,8 @@ func _try_attack(p: Vector2) -> void:
 	var found: Node2D = null
 	if data != null and TOOL_TARGETS.has(data.tool_kind):
 		found = _target_at(p, TOOL_TARGETS[data.tool_kind])
-	if found == null:
-		found = _target_at(p, FORAGE_GROUPS) # berry bushes: anything in hand, or bare hands
 	if found == null and data != null and data.tool_kind != "":
-		found = _target_at(p, ["plants"]) # wild plants: only with a tool
+		found = _target_at(p, FORAGE_GROUPS)
 	if found == null:
 		found = _target_at(p, ["animals"]) # fight bare-handed
 	if found == null:
