@@ -8,4 +8,4 @@ display_name = "Axe"
 icon_index = 0
 stackable = false
 tool_kind = "axe"
-plants_tree = false
+plants = ""

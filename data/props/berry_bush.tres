@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PropData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/prop_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Berry bush"
+tool_kind = "none"
+hit_points = 2
+drops = [{"item": "berry", "min": 1, "max": 3, "chance": 1.0}]
+shed = []

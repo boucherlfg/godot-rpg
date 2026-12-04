@@ -37,8 +37,17 @@ const WILD_SPAWN_MAX := 35.0
 const WILD_SPACING := 48.0 # minimum distance from any other tree, boulder or plant
 const PLANT_SCALE := 3.0
 
+# Bushes: young bush -> bush -> berry bush (see bush.gd).
+const BUSH_START := 300
+const MAX_BUSHES := 600
+const BUSH_SPAWN_MIN := 60.0 # seconds between new young bushes
+const BUSH_SPAWN_MAX := 120.0
+const BUSH_SPACING := 48.0
+const BUSH_SCALE := 3.0
+
 const TreeScript := preload("res://tree.gd")
 const BoulderScript := preload("res://boulder.gd")
+const BushScript := preload("res://bush.gd")
 const PlantScript := preload("res://plant.gd")
 const DropScript := preload("res://drop.gd")
 
@@ -58,6 +67,7 @@ var clock := 0.0
 var shed_check_left := 0.0
 var sprout_left := randf_range(SPROUT_MIN, SPROUT_MAX)
 var boulder_left := randf_range(BOULDER_SPAWN_MIN, BOULDER_SPAWN_MAX)
+var bush_left := randf_range(BUSH_SPAWN_MIN, BUSH_SPAWN_MAX)
 var wild_left := randf_range(WILD_SPAWN_MIN, WILD_SPAWN_MAX)
 var occupied := {} # spatial hash: Vector2i cell -> Array of reserved spots (trees and boulders)
 var player: Node2D
@@ -197,6 +207,8 @@ func _spawn_trees(spawn: Vector2) -> void:
 		_add_boulder(p)
 	for p in _scatter(rng, WILD_START, WILD_SPACING, spawn):
 		_add_plant(p, PlantScript.pick_random_veg(), randi_range(0, 2)) # like farmin: random stages
+	for p in _scatter(rng, BUSH_START, BUSH_SPACING, spawn):
+		_add_bush(p, BushScript.Stage.BUSH)
 
 
 ## Picks `count` random world positions, each at least `spacing` from everything already
@@ -315,20 +327,58 @@ func _add_tree(p: Vector2) -> Node2D:
 	return tree
 
 
-## Whether the player may plant an acorn at p: free ground inside the world, and fewer than MAX_TREES spots.
-func can_plant_at(p: Vector2) -> bool:
-	if get_tree().get_nodes_in_group("trees").size() >= MAX_TREES:
+## Whether the player may plant `item` (an acorn or berry) at p: free ground inside the world,
+## and the tree / bush cap not reached.
+func can_plant_at(p: Vector2, item := "acorn") -> bool:
+	if Data.item(item).plants == "bush":
+		if get_tree().get_nodes_in_group("bushes").size() >= MAX_BUSHES:
+			return false
+	elif get_tree().get_nodes_in_group("trees").size() >= MAX_TREES:
 		return false
 	return Rect2(40, 90, WORLD_SIZE.x - 80, WORLD_SIZE.y - 110).has_point(p) and _is_free(p, TREE_SPACING)
 
 
-## Plants a sprout at p (from a planted acorn). Returns false if the spot is no longer free.
-func plant_acorn(p: Vector2) -> bool:
-	if not can_plant_at(p):
+## Plants a sprout (acorn) or young bush (berry) at p. Returns false if the spot is no longer free.
+func plant_seed(item: String, p: Vector2) -> bool:
+	if not can_plant_at(p, item):
 		return false
 	_reserve(p)
-	_add_tree(p).make_sprout()
+	if Data.item(item).plants == "bush":
+		_add_bush(p, BushScript.Stage.YOUNG)
+	else:
+		_add_tree(p).make_sprout()
 	return true
+
+
+func _add_bush(p: Vector2, stage: int) -> Node2D:
+	var bush := BushScript.new()
+	bush.setup(stage)
+	bush.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	bush.scale = Vector2(BUSH_SCALE, BUSH_SCALE)
+	bush.offset = Vector2(0, -7) # 16px art, bottom edge on the node origin
+	bush.position = p
+	bush.finished.connect(_on_bush_finished)
+	add_child(bush)
+	return bush
+
+
+func _on_bush_finished(bush: Node2D, prop_id: String) -> void:
+	_drop_rolled(bush.position, Data.prop(prop_id))
+	if prop_id == "bush":
+		_unreserve(bush.position) # chopped down: the spot is free again
+
+
+## Adds one young bush at a random free spot, unless there are already MAX_BUSHES.
+func _spawn_bush() -> void:
+	if get_tree().get_nodes_in_group("bushes").size() >= MAX_BUSHES:
+		return
+	for attempt in 40:
+		var p := _random_world_point()
+		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not _is_free(p, BUSH_SPACING):
+			continue
+		_reserve(p)
+		_add_bush(p, BushScript.Stage.YOUNG)
+		return
 
 
 ## Plants one sprout at a random free spot, unless the world already holds MAX_TREES tree spots
@@ -360,6 +410,10 @@ func _process(delta: float) -> void:
 	if boulder_left <= 0.0:
 		boulder_left = randf_range(BOULDER_SPAWN_MIN, BOULDER_SPAWN_MAX)
 		_spawn_boulder()
+	bush_left -= delta
+	if bush_left <= 0.0:
+		bush_left = randf_range(BUSH_SPAWN_MIN, BUSH_SPAWN_MAX)
+		_spawn_bush()
 	wild_left -= delta
 	if wild_left <= 0.0:
 		wild_left = randf_range(WILD_SPAWN_MIN, WILD_SPAWN_MAX)

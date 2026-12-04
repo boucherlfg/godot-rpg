@@ -8,4 +8,4 @@ display_name = "Pickaxe"
 icon_index = 6
 stackable = false
 tool_kind = "pickaxe"
-plants_tree = false
+plants = ""

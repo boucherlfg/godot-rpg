@@ -8,4 +8,4 @@ display_name = "Acorn"
 icon_index = 5
 stackable = true
 tool_kind = "none"
-plants_tree = true
+plants = "tree"

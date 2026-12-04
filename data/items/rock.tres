@@ -8,4 +8,4 @@ display_name = "Rock"
 icon_index = 7
 stackable = true
 tool_kind = "none"
-plants_tree = false
+plants = ""

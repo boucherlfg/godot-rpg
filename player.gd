@@ -18,7 +18,9 @@ const CHOP_WINDUP := 0.3 # fraction of the swing spent winding up
 const CHOP_HIT_AT := 0.45 # fraction of the swing at which the axe lands
 const CHOP_LEAN := deg_to_rad(22.0)
 ## Which tool kind (ItemData.tool_kind) works on what: right-click a target from the group.
-const TOOL_TARGETS := {"axe": "trees", "pickaxe": "boulders"}
+const TOOL_TARGETS := {"axe": ["trees", "bush_wood"], "pickaxe": ["boulders"]}
+## Foraging works with anything in hand.
+const FORAGE_GROUPS := ["plants", "berry_bushes"]
 const Data := preload("res://data/data.gd")
 const PLANT_TIME := 0.5 # seconds to plant an acorn
 const PLANT_REACH := 48.0 # how close the player must stand to plant
@@ -80,14 +82,14 @@ func _try_attack(p: Vector2) -> void:
 		return
 	var tool: String = inventory.selected_item() # "" when the slot is empty
 	var data: Resource = Data.item(tool) if tool != "" else null
-	if data != null and data.plants_tree:
+	if data != null and data.plants != "":
 		_try_plant(p)
 		return
 	var found: Node2D = null
 	if data != null and TOOL_TARGETS.has(data.tool_kind):
 		found = _target_at(p, TOOL_TARGETS[data.tool_kind])
 	if found == null:
-		found = _target_at(p, "plants") # foraging wild plants works with anything in hand
+		found = _target_at(p, FORAGE_GROUPS)
 	if found == null:
 		return
 	attack_target = found
@@ -99,7 +101,7 @@ func _try_attack(p: Vector2) -> void:
 
 ## Right-click free ground with an acorn selected: walk up, plant a sprout, use up the acorn.
 func _try_plant(p: Vector2) -> void:
-	if world == null or not world.can_plant_at(p):
+	if world == null or not world.can_plant_at(p, inventory.selected_item()):
 		return
 	_cancel_attack()
 	planting = true
@@ -111,7 +113,7 @@ func _try_plant(p: Vector2) -> void:
 
 func _holding_seed() -> bool:
 	var item: String = inventory.selected_item()
-	return item != "" and Data.item(item).plants_tree
+	return item != "" and Data.item(item).plants != ""
 
 
 func _approach_plant_spot() -> void:
@@ -128,7 +130,7 @@ func _do_plant(delta: float) -> void:
 	sprite.rotation = dir * sin(k * PI) * deg_to_rad(16.0)
 	if k >= 1.0:
 		planting = false
-		if _holding_seed() and world.plant_acorn(plant_pos):
+		if _holding_seed() and world.plant_seed(inventory.selected_item(), plant_pos):
 			inventory.consume_selected()
 
 
@@ -146,13 +148,14 @@ func _cancel_attack() -> void:
 
 
 ## The frontmost thing from `group` (trees or boulders) under the point, or null.
-func _target_at(p: Vector2, group: String) -> Node2D:
+func _target_at(p: Vector2, groups: Array) -> Node2D:
 	var best: Node2D = null
-	for t in get_tree().get_nodes_in_group(group):
-		if not t.contains_point(p): # also false for cleared stumps / broken boulders
-			continue
-		if best == null or t.position.y > best.position.y:
-			best = t
+	for group in groups:
+		for t in get_tree().get_nodes_in_group(group):
+			if not t.contains_point(p): # also false for cleared stumps / broken boulders
+				continue
+			if best == null or t.position.y > best.position.y:
+				best = t
 	return best
 
 

@@ -8,4 +8,4 @@ display_name = "Berry"
 icon_index = 4
 stackable = true
 tool_kind = "none"
-plants_tree = false
+plants = "bush"

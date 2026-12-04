@@ -8,4 +8,4 @@ display_name = "Ore"
 icon_index = 16
 stackable = true
 tool_kind = "none"
-plants_tree = false
+plants = ""

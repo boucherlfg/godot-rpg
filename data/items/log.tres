@@ -8,4 +8,4 @@ display_name = "Log"
 icon_index = 1
 stackable = true
 tool_kind = "none"
-plants_tree = false
+plants = ""

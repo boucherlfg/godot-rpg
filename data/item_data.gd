@@ -9,5 +9,6 @@ extends Resource
 @export var stackable := true
 ## "" for plain items, otherwise the kind of tool this is ("axe", "pickaxe").
 @export_enum("none", "axe", "pickaxe") var tool_kind := "none"
-## Right-clicking free ground with this item selected plants a tree sprout and uses one up.
-@export var plants_tree := false
+## Right-clicking free ground with this item selected plants something and uses one up:
+## "tree" (a sprout) or "bush" (a young bush). "" means it can't be planted.
+@export var plants := ""

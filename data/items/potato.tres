@@ -8,4 +8,4 @@ display_name = "Potato"
 icon_index = 11
 stackable = true
 tool_kind = "none"
-plants_tree = false
+plants = ""

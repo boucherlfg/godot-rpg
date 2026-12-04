@@ -8,4 +8,4 @@ display_name = "Gem"
 icon_index = 17
 stackable = true
 tool_kind = "none"
-plants_tree = false
+plants = ""
