@@ -9,7 +9,7 @@ signal died # hp ran out: waits for respawn()
 
 const SPEED := 220.0
 const FRAME_H := 28
-const SPRITE_SCALE := 3.0
+const SPRITE_SCALE := 2.0
 const SWAY_ANGLE := deg_to_rad(8.0)
 const SWAY_SPEED := 14.0 # radians/sec of the sine phase
 const REACH := 40.0 # max distance from a trunk to chop it
