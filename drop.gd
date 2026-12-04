@@ -4,9 +4,6 @@ extends Sprite2D
 
 const PICKUP_DELAY := 0.5
 const FADE_TIME := 5.0
-const BONE_DECAY := 90.0 # a bone lying around this long turns into a grave
-
-signal decayed(drop: Node2D) # a bone has lain here too long
 
 var item := "log"
 var count := 1 # a stack dropped from the inventory can hold several
@@ -16,8 +13,6 @@ var age := 0.0
 
 
 func _ready() -> void:
-	if item == "bone":
-		lifetime = INF # bones don't fade: they turn into a grave
 	var atlas := AtlasTexture.new()
 	atlas.atlas = preload("res://assets/items.png")
 	atlas.region = Rect2(preload("res://inventory.gd").icon_index(item) * 16, 0, 16, 16)
@@ -26,7 +21,7 @@ func _ready() -> void:
 	scale = Vector2(2, 2)
 	offset = Vector2(0, -6)
 	add_to_group("drops")
-	set_process(lifetime != INF or age < PICKUP_DELAY or item == "bone")
+	set_process(lifetime != INF or age < PICKUP_DELAY)
 
 
 func can_pick() -> bool:
@@ -43,12 +38,8 @@ func hover_contains(p: Vector2) -> bool:
 
 func _process(delta: float) -> void:
 	age += delta
-	if item == "bone" and age >= BONE_DECAY:
-		set_process(false)
-		decayed.emit(self)
-		return
 	if lifetime == INF:
-		if age >= PICKUP_DELAY and item != "bone":
+		if age >= PICKUP_DELAY:
 			set_process(false)
 		return
 	var left := lifetime - age

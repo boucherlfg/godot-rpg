@@ -5,8 +5,9 @@ extends Sprite2D
 ## what data/props/skeleton.tres says.
 
 signal died(skeleton: Node2D, prop_id: String)
+signal buried(pos: Vector2) # it buried a bone here: a new grave
 
-enum State { IDLE, WALK, CHASE }
+enum State { IDLE, WALK, CHASE, FETCH, BURY }
 
 const SHEET: Texture2D = preload("res://assets/skeleton.png")
 const Health := preload("res://health.gd")
@@ -18,6 +19,8 @@ const GUARD_RANGE := 130.0 # anything this close to the grave gets attacked
 const LEASH := 320.0 # it gives up a chase this far from the grave
 const REACH := 24.0
 const BITE_INTERVAL := 1.0
+const BONE_RANGE := 320.0 # it grabs bones lying this close to its grave
+const BURY_TIME := 1.5
 const BASE_Y := -7.0
 
 var home: Node2D # its grave
@@ -29,6 +32,8 @@ var dest := Vector2.ZERO
 var target: Node2D = null
 var pause_left := randf_range(0.5, 3.0)
 var scan_left := 0.0
+var bone_scan_left := randf_range(1.0, 4.0)
+var bury_left := 0.0
 var bite_left := 0.0
 var phase := 0.0
 
@@ -94,6 +99,20 @@ func _intruder() -> Node2D:
 	return best
 
 
+## The nearest bone lying on the ground within BONE_RANGE of the grave, or null.
+func _find_bone() -> Node2D:
+	var best: Node2D = null
+	var best_d := BONE_RANGE * BONE_RANGE
+	for d in get_tree().get_nodes_in_group("drops"):
+		if d.item != "bone" or not d.can_pick():
+			continue
+		var sq := home.position.distance_squared_to(d.position)
+		if sq < best_d:
+			best_d = sq
+			best = d
+	return best
+
+
 func _step_to(p: Vector2, speed: float, delta: float) -> bool:
 	var to := p - position
 	if absf(to.x) > 1.0:
@@ -131,7 +150,34 @@ func _process(delta: float) -> void:
 			if intruder != null:
 				target = intruder
 				state = State.CHASE
+	if state == State.IDLE or state == State.WALK:
+		bone_scan_left -= delta
+		if bone_scan_left <= 0.0:
+			bone_scan_left = 2.0
+			target = _find_bone()
+			if target != null:
+				state = State.FETCH
 	match state:
+		State.FETCH:
+			if not _alive(target) or not target.is_in_group("drops"):
+				target = null
+				state = State.IDLE
+			else:
+				hopping = true
+				if _step_to(target.position, WALK_SPEED * 2.0, delta) or position.distance_to(target.position) <= 6.0:
+					target.count -= 1 # grabs one bone
+					if target.count <= 0:
+						target.remove_from_group("drops")
+						target.queue_free()
+					target = null
+					state = State.BURY
+					bury_left = BURY_TIME
+		State.BURY:
+			bury_left -= delta
+			if bury_left <= 0.0:
+				buried.emit(position + Vector2(0, -2))
+				state = State.IDLE
+				pause_left = randf_range(1.0, 3.0)
 		State.IDLE:
 			pause_left -= delta
 			if pause_left <= 0.0:
@@ -162,6 +208,8 @@ func _process(delta: float) -> void:
 							state = State.IDLE
 	if hopping:
 		offset.y = BASE_Y - absf(sin(phase)) * 3.0
+	elif state == State.BURY: # digging
+		offset.y = BASE_Y + absf(sin(bury_left * 10.0)) * 1.5
 	elif state == State.CHASE:
 		offset.y = BASE_Y - maxf(0.0, sin(bite_left / BITE_INTERVAL * PI)) * 4.0
 	else:

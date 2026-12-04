@@ -166,7 +166,6 @@ func _drop_items(at: Vector2, item: String, count: int) -> void:
 		var drop := DropScript.new()
 		drop.item = item
 		drop.position = at
-		drop.decayed.connect(_on_bone_decayed)
 		add_child(drop)
 		var dest := at + Vector2(randf_range(-34, 34), randf_range(10, 32))
 		var tw := drop.create_tween()
@@ -188,7 +187,6 @@ func _on_inventory_drop(slot: int, _screen_pos: Vector2) -> void:
 	drop.count = s["count"]
 	drop.armed = false
 	drop.lifetime = randf_range(DROPPED_LIFETIME_MIN, DROPPED_LIFETIME_MAX) # it fades away if left lying
-	drop.decayed.connect(_on_bone_decayed) # (bones turn into a grave first, see drop.gd)
 	drop.position = player.position + Vector2(0, -20)
 	add_child(drop)
 	var tw := drop.create_tween()
@@ -373,18 +371,24 @@ func can_plant_at(p: Vector2, item := "acorn") -> bool:
 	elif kind == "plant":
 		if get_tree().get_nodes_in_group("plants").size() >= MAX_WILD:
 			return false
+	elif kind == "grave":
+		if get_tree().get_nodes_in_group("graves").size() >= MAX_GRAVES:
+			return false
 	elif get_tree().get_nodes_in_group("trees").size() >= MAX_TREES:
 		return false
 	return Rect2(40, 90, WORLD_SIZE.x - 80, WORLD_SIZE.y - 110).has_point(p) and _is_free(p, TREE_SPACING)
 
 
-## Plants a sprout (acorn), young bush (berry) or wild plant (vegetable) at p. Returns false if the spot is no longer free.
+## Plants a sprout (acorn), young bush (berry), wild plant (vegetable) or buries a bone (grave) at p. Returns false if the spot is no longer free.
 func plant_seed(item: String, p: Vector2) -> bool:
 	if not can_plant_at(p, item):
 		return false
-	_reserve(p)
 	var kind: String = Data.item(item).plants
-	if kind == "bush":
+	if kind != "grave": # graves can be destroyed and don't take up room
+		_reserve(p)
+	if kind == "grave":
+		_add_grave(p)
+	elif kind == "bush":
 		_add_bush(p, BushScript.Stage.YOUNG)
 	elif kind == "plant":
 		_add_plant(p, item, 0) # the vegetable itself is the seed
@@ -417,15 +421,8 @@ func _spawn_rabbit(burrow: Node2D) -> void:
 	burrow.rabbits.append(rabbit)
 
 
-## A bone lay around too long: it becomes a grave (unless there are already MAX_GRAVES: then it just disappears).
-func _on_bone_decayed(drop: Node2D) -> void:
-	if not is_instance_valid(drop) or drop.is_queued_for_deletion():
-		return
-	var p := drop.position
-	drop.remove_from_group("drops")
-	drop.queue_free()
-	if get_tree().get_nodes_in_group("graves").size() >= MAX_GRAVES:
-		return # too many graves: the bone just crumbles away
+## A grave appears at p (a buried bone).
+func _add_grave(p: Vector2) -> Node2D:
 	var grave := GraveScript.new()
 	grave.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	grave.scale = Vector2(GRAVE_SCALE, GRAVE_SCALE)
@@ -433,6 +430,7 @@ func _on_bone_decayed(drop: Node2D) -> void:
 	grave.position = p
 	grave.skeleton_wanted.connect(_spawn_skeleton)
 	add_child(grave)
+	return grave
 
 
 func _spawn_skeleton(grave: Node2D) -> void:
@@ -443,6 +441,7 @@ func _spawn_skeleton(grave: Node2D) -> void:
 	skeleton.offset = Vector2(0, -7)
 	skeleton.position = grave.position + Vector2(randf_range(-16, 16), randf_range(14, 26))
 	skeleton.died.connect(_on_animal_died)
+	skeleton.buried.connect(_on_skeleton_buried)
 	add_child(skeleton)
 	grave.skeletons.append(skeleton)
 
@@ -455,6 +454,12 @@ func _add_shrine(p: Vector2) -> Node2D:
 	shrine.position = p
 	add_child(shrine)
 	return shrine
+
+
+## A skeleton buried a bone at p: a grave, unless there are already MAX_GRAVES (then the bone is just gone).
+func _on_skeleton_buried(p: Vector2) -> void:
+	if get_tree().get_nodes_in_group("graves").size() < MAX_GRAVES:
+		_add_grave(p)
 
 
 func _add_den(p: Vector2) -> Node2D:
