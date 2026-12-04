@@ -218,9 +218,17 @@ func take_hit(from: Vector2, damage := 1, attacker: Node2D = null) -> void:
 	create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.25)
 
 
+## Not in the world yet (the start menu is up): invisible, untouchable, until respawn().
+func wait_for_spawn() -> void:
+	dead = true
+	visible = false
+	remove_from_group("living")
+
+
 ## Back at the shrine with full health (the death menu's Respawn button).
 func respawn() -> void:
 	dead = false
+	visible = true
 	hp = MAX_HP
 	since_hit = 0.0
 	position = spawn_point

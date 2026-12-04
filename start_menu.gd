@@ -2,6 +2,8 @@ extends Control
 ## The start menu: the game's name and a Spawn button. The world is paused until the player spawns.
 
 
+signal spawned
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS # the button must work while the world is paused
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -36,4 +38,5 @@ func _ready() -> void:
 
 func _on_spawn() -> void:
 	get_tree().paused = false
+	spawned.emit()
 	queue_free()

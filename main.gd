@@ -109,6 +109,8 @@ func _ready() -> void:
 	player.world = self
 	var shrine := _add_shrine(WORLD_SIZE / 2.0 + SHRINE_OFFSET)
 	player.spawn_point = shrine.respawn_point()
+	player.position = player.spawn_point # the camera starts at the shrine; the player appears when Spawn is pressed
+	player.wait_for_spawn()
 	player.world_rect = Rect2(Vector2.ZERO, WORLD_SIZE).grow(-16.0)
 	player.target_set.connect(_on_target_set)
 	_add_camera(player)
@@ -129,7 +131,9 @@ func _ready() -> void:
 	tip.hud = hud
 	tip.inventory = inventory
 	layer.add_child(tip) # after the hud, so it draws on top
-	layer.add_child(preload("res://start_menu.gd").new()) # on top of everything: the world waits for Spawn
+	var start_menu: Control = preload("res://start_menu.gd").new()
+	start_menu.spawned.connect(player.respawn) # the player appears at the shrine
+	layer.add_child(start_menu) # on top of everything: the world waits for Spawn
 	add_child(layer)
 
 	_spawn_trees(player.position)
