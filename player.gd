@@ -103,8 +103,8 @@ func _tree_at(p: Vector2) -> Node2D:
 
 
 func _push_out_of_trees() -> void:
-	# Trunks are circles; slide around them instead of walking through.
-	for t in get_tree().get_nodes_in_group("trees"):
+	# Trunks and boulders are circles; slide around them instead of walking through.
+	for t in get_tree().get_nodes_in_group("solids"):
 		if t.cleared or t.radius <= 0.0: # cleared spots and sprouts are walk-through
 			continue
 		var min_dist: float = t.radius + PLAYER_RADIUS

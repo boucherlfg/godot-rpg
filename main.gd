@@ -15,9 +15,18 @@ const SPAWN_CLEAR := 140.0
 const SPROUT_MIN := 60.0
 const SPROUT_MAX := 120.0
 const MAX_TREES := 2000
-const SPROUT_PLAYER_CLEAR := 80.0 # don't plant right on top of the player
+const SPROUT_PLAYER_CLEAR := 80.0 # don't plant right on top of the player (sprouts and boulders)
+
+# Boulders: BOULDER_COUNT at the start, then a new one every BOULDER_SPAWN_MIN-MAX seconds up to MAX_BOULDERS.
+const BOULDER_COUNT := 700
+const MAX_BOULDERS := 1000
+const BOULDER_SPAWN_MIN := 60.0
+const BOULDER_SPAWN_MAX := 120.0
+const BOULDER_SPACING := 64.0 # minimum distance from any other tree or boulder
+const CELL := 64.0 # spatial hash cell size (>= every spacing above)
 
 const TreeScript := preload("res://tree.gd")
+const BoulderScript := preload("res://boulder.gd")
 const DropScript := preload("res://drop.gd")
 
 # Trees shed leaves, branches, berries or acorns within 1 m (= one 64px tile) every 60-120 s.
@@ -36,6 +45,8 @@ var inventory: Node
 var clock := 0.0
 var shed_check_left := 0.0
 var sprout_left := randf_range(SPROUT_MIN, SPROUT_MAX)
+var boulder_left := randf_range(BOULDER_SPAWN_MIN, BOULDER_SPAWN_MAX)
+var occupied := {} # spatial hash: Vector2i cell -> Array of reserved spots (trees and boulders)
 var player: Node2D
 var marker_pos := Vector2.ZERO
 var marker_time := 0.0
@@ -146,32 +157,69 @@ func _update_shedding() -> void:
 func _spawn_trees(spawn: Vector2) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12345
-	var spots: Array[Vector2] = []
 
-	# Scatter trees over the whole world with a minimum spacing (spatial hash keeps this fast).
-	var cell := TREE_SPACING
-	var grid := {}
-	var placed := 0
+	for p in _scatter(rng, TREE_COUNT, TREE_SPACING, spawn):
+		_add_tree(p)
+	for p in _scatter(rng, BOULDER_COUNT, BOULDER_SPACING, spawn):
+		_add_boulder(p)
+
+
+## Picks `count` random world positions, each at least `spacing` from everything already
+## placed (trees and boulders) and SPAWN_CLEAR from the spawn point, and reserves them.
+func _scatter(rng: RandomNumberGenerator, count: int, spacing: float, spawn: Vector2) -> Array[Vector2]:
+	var spots: Array[Vector2] = []
 	var attempts := 0
-	while placed < TREE_COUNT and attempts < TREE_COUNT * 30:
+	while spots.size() < count and attempts < count * 30:
 		attempts += 1
 		var p := Vector2(rng.randf_range(40, WORLD_SIZE.x - 40), rng.randf_range(90, WORLD_SIZE.y - 20))
-		if p.distance_to(spawn) < SPAWN_CLEAR:
+		if p.distance_to(spawn) < SPAWN_CLEAR or not _is_free(p, spacing):
 			continue
-		var c := Vector2i(p / cell)
-		var ok := true
-		for dx in range(-1, 2):
-			for dy in range(-1, 2):
-				for q in grid.get(c + Vector2i(dx, dy), []):
-					if p.distance_to(q) < TREE_SPACING:
-						ok = false
-		if ok:
-			grid[c] = grid.get(c, []) + [p]
-			spots.append(p)
-			placed += 1
+		_reserve(p)
+		spots.append(p)
+	return spots
 
-	for p in spots:
-		_add_tree(p)
+
+func _reserve(p: Vector2) -> void:
+	var c := Vector2i(p / CELL)
+	occupied[c] = occupied.get(c, []) + [p]
+
+
+func _is_free(p: Vector2, min_dist: float) -> bool:
+	var c := Vector2i(p / CELL)
+	var sq := min_dist * min_dist
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			for q in occupied.get(c + Vector2i(dx, dy), []):
+				if p.distance_squared_to(q) < sq:
+					return false
+	return true
+
+
+func _random_world_point() -> Vector2:
+	return Vector2(randf_range(40, WORLD_SIZE.x - 40), randf_range(90, WORLD_SIZE.y - 20))
+
+
+func _add_boulder(p: Vector2) -> Node2D:
+	var boulder := BoulderScript.new()
+	boulder.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	boulder.scale = Vector2(TREE_SCALE, TREE_SCALE)
+	boulder.offset = Vector2(0, -14) # rock base sits on the node origin
+	boulder.position = p
+	add_child(boulder)
+	return boulder
+
+
+## Drops one more boulder at a random free spot, unless there are already MAX_BOULDERS.
+func _spawn_boulder() -> void:
+	if get_tree().get_nodes_in_group("boulders").size() >= MAX_BOULDERS:
+		return
+	for attempt in 40:
+		var p := _random_world_point()
+		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not _is_free(p, BOULDER_SPACING):
+			continue
+		_reserve(p)
+		_add_boulder(p)
+		return
 
 
 func _add_tree(p: Vector2) -> Node2D:
@@ -184,6 +232,7 @@ func _add_tree(p: Vector2) -> Node2D:
 	tree.position = p
 	tree.next_shed = clock + randf_range(SHED_MIN, SHED_MAX)
 	tree.add_to_group("trees")
+	tree.add_to_group("solids")
 	add_child(tree)
 	return tree
 
@@ -191,21 +240,15 @@ func _add_tree(p: Vector2) -> Node2D:
 ## Plants one sprout at a random free spot, unless the world already holds MAX_TREES tree spots
 ## (sprouts, young trees, trees and stumps all count; they are all on their way to being trees).
 func _spawn_sprout() -> void:
-	var trees := get_tree().get_nodes_in_group("trees")
-	if trees.size() >= MAX_TREES:
+	if get_tree().get_nodes_in_group("trees").size() >= MAX_TREES:
 		return
 	for attempt in 40:
-		var p := Vector2(randf_range(40, WORLD_SIZE.x - 40), randf_range(90, WORLD_SIZE.y - 20))
-		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR:
+		var p := _random_world_point()
+		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not _is_free(p, TREE_SPACING):
 			continue
-		var free := true
-		for t in trees:
-			if t.position.distance_squared_to(p) < TREE_SPACING * TREE_SPACING:
-				free = false
-				break
-		if free:
-			_add_tree(p).make_sprout()
-			return
+		_reserve(p)
+		_add_tree(p).make_sprout()
+		return
 
 
 func _on_target_set(pos: Vector2) -> void:
@@ -219,6 +262,10 @@ func _process(delta: float) -> void:
 	if sprout_left <= 0.0:
 		sprout_left = randf_range(SPROUT_MIN, SPROUT_MAX)
 		_spawn_sprout()
+	boulder_left -= delta
+	if boulder_left <= 0.0:
+		boulder_left = randf_range(BOULDER_SPAWN_MIN, BOULDER_SPAWN_MAX)
+		_spawn_boulder()
 	shed_check_left -= delta
 	if shed_check_left <= 0.0:
 		shed_check_left = SHED_CHECK_EVERY
