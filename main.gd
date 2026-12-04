@@ -53,6 +53,10 @@ const DEN_COUNT := 20
 const DEN_SPACING := 160.0
 const DEN_SCALE := 2.0
 const WOLF_SCALE := 2.0
+# Bones lying around turn into graves (see drop.gd), which spawn skeletons (see grave.gd).
+const MAX_GRAVES := 60
+const GRAVE_SCALE := 2.0
+const SKELETON_SCALE := 2.0
 const BUSH_SCALE := 2.0 # 32x24 art, same pixel size as the trees
 
 const TreeScript := preload("res://tree.gd")
@@ -62,6 +66,8 @@ const BurrowScript := preload("res://burrow.gd")
 const RabbitScript := preload("res://rabbit.gd")
 const DenScript := preload("res://den.gd")
 const WolfScript := preload("res://wolf.gd")
+const GraveScript := preload("res://grave.gd")
+const SkeletonScript := preload("res://skeleton.gd")
 const PlantScript := preload("res://plant.gd")
 const DropScript := preload("res://drop.gd")
 
@@ -153,6 +159,7 @@ func _drop_items(at: Vector2, item: String, count: int) -> void:
 		var drop := DropScript.new()
 		drop.item = item
 		drop.position = at
+		drop.decayed.connect(_on_bone_decayed)
 		add_child(drop)
 		var dest := at + Vector2(randf_range(-34, 34), randf_range(10, 32))
 		var tw := drop.create_tween()
@@ -174,6 +181,7 @@ func _on_inventory_drop(slot: int, _screen_pos: Vector2) -> void:
 	drop.count = s["count"]
 	drop.armed = false
 	drop.lifetime = randf_range(DROPPED_LIFETIME_MIN, DROPPED_LIFETIME_MAX) # it fades away if left lying
+	drop.decayed.connect(_on_bone_decayed) # (bones turn into a grave first, see drop.gd)
 	drop.position = player.position + Vector2(0, -20)
 	add_child(drop)
 	var tw := drop.create_tween()
@@ -400,6 +408,38 @@ func _spawn_rabbit(burrow: Node2D) -> void:
 	add_child(rabbit)
 	rabbit.died.connect(_on_animal_died)
 	burrow.rabbits.append(rabbit)
+
+
+## A bone lay around too long: it becomes a grave (unless there are already MAX_GRAVES: then it stays a bone).
+func _on_bone_decayed(drop: Node2D) -> void:
+	if not is_instance_valid(drop) or drop.is_queued_for_deletion():
+		return
+	if get_tree().get_nodes_in_group("graves").size() >= MAX_GRAVES:
+		drop.age = 0.0
+		drop.set_process(true)
+		return
+	var p := drop.position
+	drop.remove_from_group("drops")
+	drop.queue_free()
+	var grave := GraveScript.new()
+	grave.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	grave.scale = Vector2(GRAVE_SCALE, GRAVE_SCALE)
+	grave.offset = Vector2(0, -7)
+	grave.position = p
+	grave.skeleton_wanted.connect(_spawn_skeleton)
+	add_child(grave)
+
+
+func _spawn_skeleton(grave: Node2D) -> void:
+	var skeleton := SkeletonScript.new()
+	skeleton.home = grave
+	skeleton.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	skeleton.scale = Vector2(SKELETON_SCALE, SKELETON_SCALE)
+	skeleton.offset = Vector2(0, -7)
+	skeleton.position = grave.position + Vector2(randf_range(-16, 16), randf_range(14, 26))
+	skeleton.died.connect(_on_animal_died)
+	add_child(skeleton)
+	grave.skeletons.append(skeleton)
 
 
 func _add_den(p: Vector2) -> Node2D:

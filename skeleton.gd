@@ -1,0 +1,166 @@
+extends Sprite2D
+## A skeleton that climbs out of a grave. It stands around its grave and attacks anything living (except other
+## skeletons) that comes within GUARD_RANGE of the tomb, chasing it until it dies or gets beyond LEASH from the
+## grave, then goes back. It also fights back against whatever hits it. Dies after hit_points hits and drops
+## what data/props/skeleton.tres says.
+
+signal died(skeleton: Node2D, prop_id: String)
+
+enum State { IDLE, WALK, CHASE }
+
+const SHEET: Texture2D = preload("res://assets/skeleton.png")
+const Health := preload("res://health.gd")
+const DATA: Resource = preload("res://data/props/skeleton.tres")
+const WANDER_RADIUS := 70.0
+const WALK_SPEED := 40.0
+const RUN_SPEED := 120.0
+const GUARD_RANGE := 130.0 # anything this close to the grave gets attacked
+const LEASH := 320.0 # it gives up a chase this far from the grave
+const REACH := 24.0
+const BITE_INTERVAL := 1.0
+const BASE_Y := -7.0
+
+var home: Node2D # its grave
+var diet := "" # eats nothing (animals have a diet so the player can feed them)
+var hp: int = DATA.hit_points
+var cleared := false
+var state := State.IDLE
+var dest := Vector2.ZERO
+var target: Node2D = null
+var pause_left := randf_range(0.5, 3.0)
+var scan_left := 0.0
+var bite_left := 0.0
+var phase := 0.0
+
+
+func _init() -> void:
+	texture = SHEET
+	add_to_group("skeletons")
+	add_to_group("animals")
+	add_to_group("living")
+
+
+func tooltip_title() -> String:
+	return "Skeleton (%s)" % Health.label(hp, DATA.hit_points)
+
+
+func hover_contains(p: Vector2) -> bool:
+	return Rect2(position + Vector2(-14, -30), Vector2(28, 34)).has_point(p)
+
+
+func contains_point(p: Vector2) -> bool:
+	return not cleared and hover_contains(p)
+
+
+func _alive(n) -> bool: # untyped: n may be an already freed object
+	return is_instance_valid(n) and not n.is_queued_for_deletion() and not ("cleared" in n and n.cleared)
+
+
+## Called by whoever is about to hit it: it turns on them (if they are within reach of its grave).
+func attacked_by(attacker: Node2D) -> void:
+	if _alive(attacker) and _alive(home) and attacker.position.distance_to(home.position) <= LEASH:
+		target = attacker
+		state = State.CHASE
+
+
+## One hit. Returns true if it killed the skeleton.
+func hit() -> bool:
+	if cleared:
+		return false
+	hp -= 1
+	modulate = Color(1.0, 0.45, 0.45)
+	create_tween().tween_property(self, "modulate", Color.WHITE, 0.2)
+	if hp > 0:
+		return false
+	cleared = true
+	for g in ["skeletons", "animals", "living"]:
+		remove_from_group(g)
+	died.emit(self, "skeleton")
+	queue_free()
+	return true
+
+
+## The nearest living thing (not a skeleton) within GUARD_RANGE of the grave, or null.
+func _intruder() -> Node2D:
+	var best: Node2D = null
+	var best_d := GUARD_RANGE * GUARD_RANGE
+	for n in get_tree().get_nodes_in_group("living"):
+		if n.is_in_group("skeletons") or (not n.has_method("hit") and not n.has_method("take_hit")):
+			continue
+		var sq := home.position.distance_squared_to(n.position)
+		if sq < best_d:
+			best_d = sq
+			best = n
+	return best
+
+
+func _step_to(p: Vector2, speed: float, delta: float) -> bool:
+	var to := p - position
+	if absf(to.x) > 1.0:
+		flip_h = to.x < 0.0
+	if to.length() <= speed * delta:
+		position = p
+		return true
+	position += to.normalized() * speed * delta
+	phase += delta * speed * 0.12
+	return false
+
+
+func _bite(victim: Node2D) -> bool:
+	if victim.has_method("take_hit"): # the player
+		victim.take_hit(position)
+		return false
+	if victim.has_method("attacked_by"):
+		victim.attacked_by(self)
+	return victim.hit()
+
+
+func _process(delta: float) -> void:
+	if not _alive(home):
+		home = null
+	if home == null:
+		return
+	var hopping := false
+	if state != State.CHASE:
+		scan_left -= delta
+		if scan_left <= 0.0:
+			scan_left = 0.2
+			var intruder := _intruder()
+			if intruder != null:
+				target = intruder
+				state = State.CHASE
+	match state:
+		State.IDLE:
+			pause_left -= delta
+			if pause_left <= 0.0:
+				var a := randf() * TAU
+				dest = home.position + Vector2(cos(a), sin(a)) * sqrt(randf()) * WANDER_RADIUS + Vector2(0, 20)
+				state = State.WALK
+		State.WALK:
+			hopping = true
+			if _step_to(dest, WALK_SPEED, delta):
+				state = State.IDLE
+				pause_left = randf_range(1.5, 4.0)
+		State.CHASE:
+			if not _alive(target) or target.position.distance_to(home.position) > LEASH:
+				target = null
+				dest = home.position + Vector2(0, 20)
+				state = State.WALK # walks back to the tomb
+			else:
+				if position.distance_to(target.position) > REACH:
+					hopping = true
+					_step_to(target.position, RUN_SPEED, delta)
+					bite_left = minf(bite_left, BITE_INTERVAL * 0.5)
+				else:
+					bite_left -= delta
+					if bite_left <= 0.0:
+						bite_left = BITE_INTERVAL
+						if _bite(target):
+							target = null
+							state = State.IDLE
+	if hopping:
+		offset.y = BASE_Y - absf(sin(phase)) * 3.0
+	elif state == State.CHASE:
+		offset.y = BASE_Y - maxf(0.0, sin(bite_left / BITE_INTERVAL * PI)) * 4.0
+	else:
+		offset.y = BASE_Y
