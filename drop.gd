@@ -6,6 +6,8 @@ const PICKUP_DELAY := 0.5
 const FADE_TIME := 5.0
 
 var item := "log"
+var count := 1 # a stack dropped from the inventory can hold several
+var armed := true # items dropped by the player stay put until the player has walked away from them
 var lifetime := INF # seconds until it disappears; logs from chopping never expire
 var age := 0.0
 
@@ -24,6 +26,19 @@ func _ready() -> void:
 
 func can_pick() -> bool:
 	return age >= PICKUP_DELAY
+
+
+func tooltip_title() -> String:
+	var name := preload("res://inventory.gd").display_name(item)
+	return name if count <= 1 else "%s x%d" % [name, count]
+
+
+func tooltip_hint() -> String:
+	return "Walk over it to pick up"
+
+
+func hover_contains(p: Vector2) -> bool:
+	return Rect2(position + Vector2(-16, -22), Vector2(32, 32)).has_point(p)
 
 
 func _process(delta: float) -> void:

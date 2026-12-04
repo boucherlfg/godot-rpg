@@ -19,6 +19,8 @@ const CHOP_HIT_AT := 0.45 # fraction of the swing at which the axe lands
 const CHOP_LEAN := deg_to_rad(22.0)
 ## Which tool works on what: right-click a target from the group while holding the tool.
 const TOOL_TARGETS := {"axe": "trees", "pickaxe": "boulders"}
+const PLANT_TIME := 0.5 # seconds to plant an acorn
+const PLANT_REACH := 48.0 # how close the player must stand to plant
 const PICKUP_RANGE := 24.0
 const MAGNET_RANGE := 80.0
 const MAGNET_SPEED := 260.0
@@ -32,6 +34,10 @@ var phase := 0.0
 
 var attack_target: Node2D = null # tree (with the axe) or boulder (with the pickaxe) being worked on
 var attack_tool := ""
+var world: Node # main: asked whether an acorn can be planted at a spot
+var planting := false # walking to / bowing at a spot to plant an acorn
+var plant_pos := Vector2.ZERO
+var plant_t := 0.0
 var chop_t := 0.0
 var hit_done := false
 
@@ -72,6 +78,9 @@ func _try_attack(p: Vector2) -> void:
 	if inventory == null:
 		return
 	var tool: String = inventory.selected_item() # "" when the slot is empty
+	if tool == "acorn":
+		_try_plant(p)
+		return
 	var found: Node2D = null
 	if TOOL_TARGETS.has(tool):
 		found = _target_at(p, TOOL_TARGETS[tool])
@@ -86,6 +95,36 @@ func _try_attack(p: Vector2) -> void:
 	_approach_attack_target()
 
 
+## Right-click free ground with an acorn selected: walk up, plant a sprout, use up the acorn.
+func _try_plant(p: Vector2) -> void:
+	if world == null or not world.can_plant_at(p):
+		return
+	_cancel_attack()
+	planting = true
+	plant_pos = p
+	plant_t = 0.0
+	if position.distance_to(p) > PLANT_REACH:
+		_approach_plant_spot()
+
+
+func _approach_plant_spot() -> void:
+	var away := position - plant_pos
+	var dir := away.normalized() if away.length() > 0.001 else Vector2.DOWN
+	_set_target(plant_pos + dir * STAND_DIST)
+
+
+## Bow down for PLANT_TIME seconds, then plant (if the spot is still free) and use up one acorn.
+func _do_plant(delta: float) -> void:
+	plant_t += delta
+	var k := clampf(plant_t / PLANT_TIME, 0.0, 1.0)
+	var dir := 1.0 if plant_pos.x >= position.x else -1.0
+	sprite.rotation = dir * sin(k * PI) * deg_to_rad(16.0)
+	if k >= 1.0:
+		planting = false
+		if inventory.selected_item() == "acorn" and world.plant_acorn(plant_pos):
+			inventory.consume_selected()
+
+
 func _approach_attack_target() -> void:
 	var away := position - attack_target.position
 	var dir := away.normalized() if away.length() > 0.001 else Vector2.DOWN
@@ -93,6 +132,7 @@ func _approach_attack_target() -> void:
 
 
 func _cancel_attack() -> void:
+	planting = false
 	attack_target = null
 	chop_t = 0.0
 	hit_done = false
@@ -123,13 +163,18 @@ func _push_out_of_trees() -> void:
 
 func _pick_up_drops(delta: float) -> void:
 	for d in get_tree().get_nodes_in_group("drops"):
+		var dist := position.distance_to(d.position)
+		if not d.armed: # dropped by the player: wait until they have walked away from it
+			if dist > MAGNET_RANGE + 10.0:
+				d.armed = true
+			continue
 		if not d.can_pick():
 			continue
-		var dist := position.distance_to(d.position)
 		if dist >= MAGNET_RANGE:
 			continue
 		if dist < PICKUP_RANGE:
-			if inventory.add_item(d.item):
+			d.count = inventory.add_stack(d.item, d.count) # leftovers stay on the ground if the bag is full
+			if d.count <= 0:
 				d.remove_from_group("drops")
 				d.queue_free()
 		else:
@@ -185,6 +230,14 @@ func _process(delta: float) -> void:
 	position = position.clamp(world_rect.position, world_rect.end)
 	_push_out_of_trees()
 	_pick_up_drops(delta)
+
+	if planting and inventory.selected_item() != "acorn":
+		planting = false # switched items
+	if planting and not moving:
+		if position.distance_to(plant_pos) <= PLANT_REACH:
+			_do_plant(delta)
+			return
+		_approach_plant_spot() # got pushed away; walk back
 
 	if attack_target != null and not moving:
 		if position.distance_to(attack_target.position) <= REACH:

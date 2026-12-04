@@ -105,6 +105,33 @@ func _grow() -> void:
 		radius = 14.0
 
 
+func tooltip_title() -> String:
+	if is_stump:
+		return "Stump"
+	match stage:
+		Stage.SPROUT:
+			return "Sprout"
+		Stage.YOUNG:
+			return "Young tree"
+	return "Tree"
+
+
+func tooltip_hint() -> String:
+	if stage != Stage.MATURE:
+		return "Still growing"
+	return "Right-click with an axe to chop"
+
+
+## Whether the mouse is over this spot, for tooltips (unlike contains_point, also true for
+## sprouts and young trees, which can't be chopped).
+func hover_contains(p: Vector2) -> bool:
+	if cleared:
+		return false
+	if stage != Stage.MATURE:
+		return Rect2(position + Vector2(-20, -44), Vector2(40, 48)).has_point(p)
+	return contains_point(p)
+
+
 ## Clickable area in world space: canopy + trunk for a tree, a small box for a stump.
 ## Sprouts and young trees can't be targeted.
 func contains_point(p: Vector2) -> bool:

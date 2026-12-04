@@ -44,6 +44,18 @@ func hit() -> bool:
 	return true
 
 
+func tooltip_title() -> String:
+	return "Boulder"
+
+
+func tooltip_hint() -> String:
+	return "Right-click with a pickaxe to mine"
+
+
+func hover_contains(p: Vector2) -> bool:
+	return contains_point(p)
+
+
 ## Clickable area in world space.
 func contains_point(p: Vector2) -> bool:
 	return not cleared and Rect2(position + Vector2(-26, -40), Vector2(52, 44)).has_point(p)

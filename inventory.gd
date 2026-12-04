@@ -27,22 +27,83 @@ func _init() -> void:
 	slots[1] = {"item": "pickaxe", "count": 1}
 
 
+const HINTS := {
+	"axe": "Right-click a tree or stump to chop it",
+	"pickaxe": "Right-click a boulder to mine it",
+}
+
+
+static func display_name(item: String) -> String:
+	return item.capitalize()
+
+
+static func hint_for(item: String) -> String:
+	return HINTS.get(item, "")
+
+
 func selected_item() -> String:
 	var s := slots[selected]
 	return s.get("item", "")
 
 
-## Returns true if everything was stored.
-func add_item(item: String, count: int = 1) -> bool:
+## Stores as many as fit (stacks of STACK_MAX for stackable items) and returns how many are left over.
+func add_stack(item: String, count: int = 1) -> int:
+	var left := count
 	if item in STACKABLE:
 		for s in slots:
-			if s.get("item", "") == item and s["count"] < STACK_MAX:
-				s["count"] += count
-				changed.emit()
-				return true
+			if left > 0 and s.get("item", "") == item and s["count"] < STACK_MAX:
+				var moved := mini(STACK_MAX - s["count"], left)
+				s["count"] += moved
+				left -= moved
 	for i in SLOT_COUNT:
+		if left <= 0:
+			break
 		if slots[i].is_empty():
-			slots[i] = {"item": item, "count": count}
-			changed.emit()
-			return true
-	return false
+			var moved := mini(STACK_MAX if item in STACKABLE else 1, left)
+			slots[i] = {"item": item, "count": moved}
+			left -= moved
+	if left != count:
+		changed.emit()
+	return left
+
+
+## Returns true if everything was stored.
+func add_item(item: String, count: int = 1) -> bool:
+	return add_stack(item, count) == 0
+
+
+## Uses up one of the selected item (the slot empties when the last one goes).
+func consume_selected() -> void:
+	var s := slots[selected]
+	if s.is_empty():
+		return
+	s["count"] -= 1
+	if s["count"] <= 0:
+		slots[selected] = {}
+	changed.emit()
+
+
+## Removes and returns the whole stack in slot i ({} if empty).
+func take(i: int) -> Dictionary:
+	var s := slots[i]
+	slots[i] = {}
+	changed.emit()
+	return s
+
+
+## Drag-and-drop between slots: moves into an empty slot, merges equal stackable items, else swaps.
+func move(from: int, to: int) -> void:
+	if from == to:
+		return
+	var a := slots[from]
+	var b := slots[to]
+	if not b.is_empty() and a["item"] == b["item"] and a["item"] in STACKABLE:
+		var moved := mini(STACK_MAX - b["count"], a["count"])
+		b["count"] += moved
+		a["count"] -= moved
+		if a["count"] <= 0:
+			slots[from] = {}
+	else:
+		slots[from] = b
+		slots[to] = a
+	changed.emit()

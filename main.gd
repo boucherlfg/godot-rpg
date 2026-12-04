@@ -24,6 +24,7 @@ const BOULDER_SPAWN_MIN := 60.0
 const BOULDER_SPAWN_MAX := 120.0
 const BOULDER_SPACING := 64.0 # minimum distance from any other tree or boulder
 const GEM_CHANCE := 0.25 # chance that a broken boulder holds a gem
+const DROP_REACH := 90.0 # farthest a dragged-out stack lands from the player
 const CELL := 64.0 # spatial hash cell size (>= every spacing above)
 
 # Wild vegetable plants (from the farmin project): they grow in 3 stages (see plant.gd), and you
@@ -72,6 +73,7 @@ func _ready() -> void:
 	player = $Player
 	player.position = WORLD_SIZE / 2.0
 	player.inventory = inventory
+	player.world = self
 	player.world_rect = Rect2(Vector2.ZERO, WORLD_SIZE).grow(-16.0)
 	player.target_set.connect(_on_target_set)
 	_add_camera(player)
@@ -80,6 +82,12 @@ func _ready() -> void:
 	var hud: Control = preload("res://hud.gd").new()
 	hud.inventory = inventory
 	layer.add_child(hud)
+	hud.drop_requested.connect(_on_inventory_drop)
+	var tip: Control = preload("res://tooltip.gd").new()
+	tip.world = self
+	tip.hud = hud
+	tip.inventory = inventory
+	layer.add_child(tip) # after the hud, so it draws on top
 	add_child(layer)
 
 	_spawn_trees(player.position)
@@ -117,6 +125,26 @@ func _drop_items(at: Vector2, item: String, count: int) -> void:
 		var dest := at + Vector2(randf_range(-34, 34), randf_range(10, 32))
 		var tw := drop.create_tween()
 		tw.tween_property(drop, "position", dest, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## A stack was dragged out of the inventory: drop it on the ground toward where it was released
+## (at most DROP_REACH from the player). It can't be picked up again until the player walks away.
+func _on_inventory_drop(slot: int, _screen_pos: Vector2) -> void:
+	var s: Dictionary = inventory.take(slot)
+	if s.is_empty():
+		return
+	var to := get_global_mouse_position() - player.position
+	var dest := player.position + to.limit_length(DROP_REACH)
+	if to.length() < 24.0:
+		dest = player.position + Vector2(0, 28)
+	var drop := DropScript.new()
+	drop.item = s["item"]
+	drop.count = s["count"]
+	drop.armed = false
+	drop.position = player.position + Vector2(0, -20)
+	add_child(drop)
+	var tw := drop.create_tween()
+	tw.tween_property(drop, "position", dest, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _pick_shed_item() -> String:
@@ -296,6 +324,22 @@ func _add_tree(p: Vector2) -> Node2D:
 	tree.add_to_group("solids")
 	add_child(tree)
 	return tree
+
+
+## Whether the player may plant an acorn at p: free ground inside the world, and fewer than MAX_TREES spots.
+func can_plant_at(p: Vector2) -> bool:
+	if get_tree().get_nodes_in_group("trees").size() >= MAX_TREES:
+		return false
+	return Rect2(40, 90, WORLD_SIZE.x - 80, WORLD_SIZE.y - 110).has_point(p) and _is_free(p, TREE_SPACING)
+
+
+## Plants a sprout at p (from a planted acorn). Returns false if the spot is no longer free.
+func plant_acorn(p: Vector2) -> bool:
+	if not can_plant_at(p):
+		return false
+	_reserve(p)
+	_add_tree(p).make_sprout()
+	return true
 
 
 ## Plants one sprout at a random free spot, unless the world already holds MAX_TREES tree spots

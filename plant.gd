@@ -83,6 +83,20 @@ func hit() -> bool:
 	return true
 
 
+func tooltip_title() -> String:
+	return "Wild " + veg
+
+
+func tooltip_hint() -> String:
+	if is_ripe():
+		return "Ripe - right-click to forage"
+	return "Growing - right-click to pull up"
+
+
+func hover_contains(p: Vector2) -> bool:
+	return contains_point(p)
+
+
 ## Clickable area in world space.
 func contains_point(p: Vector2) -> bool:
 	return not cleared and Rect2(position + Vector2(-20, -40), Vector2(40, 44)).has_point(p)
