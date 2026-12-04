@@ -1,5 +1,5 @@
 extends Node2D
-## Sprite-based character with a front and a back sprite. Left-click (or hold) to walk
+## Sprite-based character (front-facing sprite only). Left-click (or hold) to walk
 ## toward the cursor; a sine-wave sway is the walk animation. Right-click a tree with
 ## the axe selected to walk up to it and chop it down.
 
@@ -13,14 +13,13 @@ const SWAY_SPEED := 14.0 # radians/sec of the sine phase
 const PLAYER_RADIUS := 8.0
 const REACH := 40.0 # max distance from a trunk to chop it
 const STAND_DIST := 30.0 # where the player stops next to the trunk
-const CHOP_INTERVAL := 0.7
-const CHOP_LEAN := deg_to_rad(18.0)
+const CHOP_INTERVAL := 0.4 # seconds per swing (was 0.7)
+const CHOP_WINDUP := 0.3 # fraction of the swing spent winding up
+const CHOP_HIT_AT := 0.45 # fraction of the swing at which the axe lands
+const CHOP_LEAN := deg_to_rad(22.0)
 const PICKUP_RANGE := 24.0
 const MAGNET_RANGE := 80.0
 const MAGNET_SPEED := 260.0
-
-const FRONT := 0
-const BACK := 1
 
 var inventory: Node
 var world_rect := Rect2(-1e9, -1e9, 2e9, 2e9) # set by main; keeps the player inside the world
@@ -39,8 +38,6 @@ var sprite := Sprite2D.new()
 func _ready() -> void:
 	target = position
 	sprite.texture = preload("res://assets/player.png")
-	sprite.hframes = 2
-	sprite.frame = FRONT
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.scale = Vector2(SPRITE_SCALE, SPRITE_SCALE)
 	# Feet (sprite bottom minus the 2px margin) sit on the origin, which is also the rotation pivot.
@@ -129,14 +126,22 @@ func _pick_up_drops(delta: float) -> void:
 			d.position = d.position.move_toward(position, MAGNET_SPEED * delta) # drift toward player
 
 
+## Snappy chop: a quick wind-up away from the tree, a fast strike into it (the hit lands at
+## CHOP_HIT_AT), then a recovery. Returns -1..1 (1 = fully leaning into the tree).
+func _swing_angle(k: float) -> float:
+	if k < CHOP_WINDUP:
+		return lerpf(0.0, -0.35, ease(k / CHOP_WINDUP, 0.4))
+	if k < CHOP_HIT_AT:
+		return lerpf(-0.35, 1.0, ease((k - CHOP_WINDUP) / (CHOP_HIT_AT - CHOP_WINDUP), 2.5))
+	return lerpf(1.0, 0.0, ease((k - CHOP_HIT_AT) / (1.0 - CHOP_HIT_AT), 0.5))
+
+
 func _chop(delta: float) -> void:
-	var tree_pos := attack_target.position
-	var dir := 1.0 if tree_pos.x >= position.x else -1.0
-	sprite.frame = BACK if tree_pos.y < position.y - 4.0 else FRONT
+	var dir := 1.0 if attack_target.position.x >= position.x else -1.0
 	chop_t += delta
 	var k := clampf(chop_t / CHOP_INTERVAL, 0.0, 1.0)
-	sprite.rotation = dir * sin(k * PI) * CHOP_LEAN
-	if not hit_done and k >= 0.5:
+	sprite.rotation = dir * _swing_angle(k) * CHOP_LEAN
+	if not hit_done and k >= CHOP_HIT_AT:
 		hit_done = true
 		if attack_target.hit(): # felled a tree or cleared a stump: done
 			_cancel_attack()
@@ -166,8 +171,6 @@ func _process(delta: float) -> void:
 			moving = false
 		else:
 			position += to.normalized() * step
-			if absf(to.y) > 1.0:
-				sprite.frame = BACK if to.y < 0.0 else FRONT
 	position = position.clamp(world_rect.position, world_rect.end)
 	_push_out_of_trees()
 	_pick_up_drops(delta)

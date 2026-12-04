@@ -18,8 +18,8 @@ const MAX_TREES := 2000
 const SPROUT_PLAYER_CLEAR := 80.0 # don't plant right on top of the player (sprouts and boulders)
 
 # Boulders: BOULDER_COUNT at the start, then a new one every BOULDER_SPAWN_MIN-MAX seconds up to MAX_BOULDERS.
-const BOULDER_COUNT := 700
-const MAX_BOULDERS := 1000
+const BOULDER_COUNT := 300
+const MAX_BOULDERS := 600
 const BOULDER_SPAWN_MIN := 60.0
 const BOULDER_SPAWN_MAX := 120.0
 const BOULDER_SPACING := 64.0 # minimum distance from any other tree or boulder
