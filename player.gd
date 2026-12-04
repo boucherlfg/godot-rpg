@@ -17,6 +17,8 @@ const CHOP_INTERVAL := 0.4 # seconds per swing (was 0.7)
 const CHOP_WINDUP := 0.3 # fraction of the swing spent winding up
 const CHOP_HIT_AT := 0.45 # fraction of the swing at which the axe lands
 const CHOP_LEAN := deg_to_rad(22.0)
+## Which tool works on what: right-click a target from the group while holding the tool.
+const TOOL_TARGETS := {"axe": "trees", "pickaxe": "boulders"}
 const PICKUP_RANGE := 24.0
 const MAGNET_RANGE := 80.0
 const MAGNET_SPEED := 260.0
@@ -28,7 +30,8 @@ var target := Vector2.ZERO
 var moving := false
 var phase := 0.0
 
-var attack_target: Node2D = null
+var attack_target: Node2D = null # tree (with the axe) or boulder (with the pickaxe) being worked on
+var attack_tool := ""
 var chop_t := 0.0
 var hit_done := false
 
@@ -66,12 +69,16 @@ func _set_target(p: Vector2) -> void:
 
 
 func _try_attack(p: Vector2) -> void:
-	if inventory == null or inventory.selected_item() != "axe":
+	if inventory == null:
 		return
-	var tree := _tree_at(p)
-	if tree == null:
+	var tool: String = inventory.selected_item()
+	if not TOOL_TARGETS.has(tool):
 		return
-	attack_target = tree
+	var found := _target_at(p, TOOL_TARGETS[tool])
+	if found == null:
+		return
+	attack_target = found
+	attack_tool = tool
 	chop_t = 0.0
 	hit_done = false
 	_approach_attack_target()
@@ -89,10 +96,11 @@ func _cancel_attack() -> void:
 	hit_done = false
 
 
-func _tree_at(p: Vector2) -> Node2D:
+## The frontmost thing from `group` (trees or boulders) under the point, or null.
+func _target_at(p: Vector2, group: String) -> Node2D:
 	var best: Node2D = null
-	for t in get_tree().get_nodes_in_group("trees"):
-		if not t.contains_point(p): # also false for cleared stumps
+	for t in get_tree().get_nodes_in_group(group):
+		if not t.contains_point(p): # also false for cleared stumps / broken boulders
 			continue
 		if best == null or t.position.y > best.position.y:
 			best = t
@@ -159,8 +167,9 @@ func _process(delta: float) -> void:
 		else:
 			holding = false
 
-	# Keep chopping only while the axe stays selected.
-	if attack_target != null and (attack_target.cleared or inventory.selected_item() != "axe"):
+	# Keep working only while the right tool stays selected and the target still exists.
+	if attack_target != null and (not is_instance_valid(attack_target) or attack_target.cleared
+			or inventory.selected_item() != attack_tool):
 		_cancel_attack()
 
 	if moving:

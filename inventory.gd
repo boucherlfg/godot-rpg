@@ -5,9 +5,9 @@ signal changed
 
 const SLOT_COUNT := 10
 const STACK_MAX := 99
-const STACKABLE := ["log", "leaf", "branch", "berry", "acorn"]
+const STACKABLE := ["log", "leaf", "branch", "berry", "acorn", "rock"]
 ## Icon index of each item in assets/items.png (16x16 cells).
-const ICONS := {"axe": 0, "log": 1, "leaf": 2, "branch": 3, "berry": 4, "acorn": 5}
+const ICONS := {"axe": 0, "log": 1, "leaf": 2, "branch": 3, "berry": 4, "acorn": 5, "pickaxe": 6, "rock": 7}
 
 var slots: Array[Dictionary] = []
 var selected := 0:
@@ -21,6 +21,7 @@ func _init() -> void:
 	for i in SLOT_COUNT:
 		slots[i] = {}
 	slots[0] = {"item": "axe", "count": 1}
+	slots[1] = {"item": "pickaxe", "count": 1}
 
 
 func selected_item() -> String:

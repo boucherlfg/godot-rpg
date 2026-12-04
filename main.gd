@@ -184,6 +184,12 @@ func _reserve(p: Vector2) -> void:
 	occupied[c] = occupied.get(c, []) + [p]
 
 
+func _unreserve(p: Vector2) -> void:
+	var c := Vector2i(p / CELL)
+	if occupied.has(c):
+		occupied[c].erase(p)
+
+
 func _is_free(p: Vector2, min_dist: float) -> bool:
 	var c := Vector2i(p / CELL)
 	var sq := min_dist * min_dist
@@ -205,8 +211,14 @@ func _add_boulder(p: Vector2) -> Node2D:
 	boulder.scale = Vector2(TREE_SCALE, TREE_SCALE)
 	boulder.offset = Vector2(0, -14) # rock base sits on the node origin
 	boulder.position = p
+	boulder.destroyed.connect(_on_boulder_destroyed)
 	add_child(boulder)
 	return boulder
+
+
+func _on_boulder_destroyed(boulder: Node2D) -> void:
+	_drop_items(boulder.position, "rock", randi_range(2, 4))
+	_unreserve(boulder.position) # the spot is free again
 
 
 ## Drops one more boulder at a random free spot, unless there are already MAX_BOULDERS.
