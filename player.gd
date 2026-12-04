@@ -21,7 +21,6 @@ const CHOP_LEAN := deg_to_rad(22.0)
 const TOOL_TARGETS := {"axe": ["trees", "bush_wood"], "pickaxe": ["boulders"]}
 ## Wild plants and berry bushes can only be harvested with a tool in hand (not vegetables, rocks, logs...).
 const FORAGE_GROUPS := ["plants", "berry_bushes"]
-const KNOCKBACK := 48.0
 const MAX_HP := 8 # shown as Healthy / Scratched / Wounded / Dying (see health.gd)
 const REGEN_DELAY := 10.0 # seconds without being hit before health comes back
 const REGEN_EVERY := 6.0 # then one hit point per this many seconds
@@ -188,8 +187,7 @@ func offers_food(diet: String) -> bool:
 	return item != "" and Data.item(item).food == diet
 
 
-## An animal bit the player: loses a hit point and is knocked back; the player walks back to keep
-## fighting. At 0 the player wakes up again at the spawn point with full health.
+## An animal bit the player: loses a hit point (no knockback). At 0 the player wakes up again at the spawn point with full health.
 func take_hit(from: Vector2, damage := 1) -> void:
 	hp -= damage
 	since_hit = 0.0
@@ -203,8 +201,6 @@ func take_hit(from: Vector2, damage := 1) -> void:
 		health_changed.emit()
 		return
 	health_changed.emit()
-	var away := position - from
-	position += (away.normalized() if away.length() > 0.01 else Vector2.DOWN) * KNOCKBACK
 	sprite.modulate = Color(1.0, 0.45, 0.45)
 	create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.25)
 
