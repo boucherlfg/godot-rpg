@@ -51,7 +51,7 @@ func tooltip_title() -> String:
 
 
 func hover_contains(p: Vector2) -> bool:
-	return Rect2(position + Vector2(-24, -30), Vector2(48, 34)).has_point(p)
+	return Rect2(position + Vector2(-34, -44), Vector2(68, 48)).has_point(p)
 
 
 func _process(delta: float) -> void:

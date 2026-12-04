@@ -17,7 +17,7 @@ const WALK_SPEED := 40.0
 const RUN_SPEED := 120.0
 const GUARD_RANGE := 130.0 # anything this close to the grave gets attacked
 const LEASH := 320.0 # it gives up a chase this far from the grave
-const REACH := 24.0
+const REACH := 30.0
 const BITE_INTERVAL := 1.0
 const BONE_RANGE := 320.0 # it grabs bones lying this close to its grave
 const BURY_TIME := 1.5
@@ -50,7 +50,7 @@ func tooltip_title() -> String:
 
 
 func hover_contains(p: Vector2) -> bool:
-	return Rect2(position + Vector2(-14, -30), Vector2(28, 34)).has_point(p)
+	return Rect2(position + Vector2(-22, -44), Vector2(44, 48)).has_point(p)
 
 
 func contains_point(p: Vector2) -> bool:
