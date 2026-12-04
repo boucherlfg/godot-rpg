@@ -43,11 +43,18 @@ const MAX_BUSHES := 600
 const BUSH_SPAWN_MIN := 60.0 # seconds between new young bushes
 const BUSH_SPAWN_MAX := 120.0
 const BUSH_SPACING := 48.0
+# Burrows spawn rabbits (see burrow.gd). Burrows are only placed at the start of the game.
+const BURROW_COUNT := 50
+const BURROW_SPACING := 80.0
+const BURROW_SCALE := 2.0
+const RABBIT_SCALE := 2.0
 const BUSH_SCALE := 2.0 # 32x24 art, same pixel size as the trees
 
 const TreeScript := preload("res://tree.gd")
 const BoulderScript := preload("res://boulder.gd")
 const BushScript := preload("res://bush.gd")
+const BurrowScript := preload("res://burrow.gd")
+const RabbitScript := preload("res://rabbit.gd")
 const PlantScript := preload("res://plant.gd")
 const DropScript := preload("res://drop.gd")
 
@@ -209,6 +216,8 @@ func _spawn_trees(spawn: Vector2) -> void:
 		_add_plant(p, PlantScript.pick_random_veg(), randi_range(0, 2)) # like farmin: random stages
 	for p in _scatter(rng, BUSH_START, BUSH_SPACING, spawn):
 		_add_bush(p, BushScript.Stage.BUSH)
+	for p in _scatter(rng, BURROW_COUNT, BURROW_SPACING, spawn):
+		_spawn_rabbit(_add_burrow(p))
 
 
 ## Picks `count` random world positions, each at least `spacing` from everything already
@@ -348,6 +357,29 @@ func plant_seed(item: String, p: Vector2) -> bool:
 	else:
 		_add_tree(p).make_sprout()
 	return true
+
+
+func _add_burrow(p: Vector2) -> Node2D:
+	var burrow := BurrowScript.new()
+	burrow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	burrow.scale = Vector2(BURROW_SCALE, BURROW_SCALE)
+	burrow.offset = Vector2(0, -7) # 16px-tall art, bottom edge on the node origin
+	burrow.position = p
+	burrow.rabbit_wanted.connect(_spawn_rabbit)
+	add_child(burrow)
+	return burrow
+
+
+## A rabbit pops out next to the burrow.
+func _spawn_rabbit(burrow: Node2D) -> void:
+	var rabbit := RabbitScript.new()
+	rabbit.home = burrow
+	rabbit.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rabbit.scale = Vector2(RABBIT_SCALE, RABBIT_SCALE)
+	rabbit.offset = Vector2(0, -7) # 16px-tall art, feet on the node origin
+	rabbit.position = burrow.position + Vector2(randf_range(-36, 36), randf_range(14, 30))
+	add_child(rabbit)
+	burrow.rabbits.append(rabbit)
 
 
 func _add_bush(p: Vector2, stage: int) -> Node2D:

@@ -63,12 +63,18 @@ func _thing_under(p: Vector2) -> Node2D:
 	var drop := _frontmost(p, "drops")
 	if drop != null:
 		return drop
+	var rabbit := _frontmost(p, "rabbits")
+	if rabbit != null:
+		return rabbit
 	var plant := _frontmost(p, "plants")
 	if plant != null:
 		return plant
 	var bush := _frontmost(p, "bushes")
 	if bush != null:
 		return bush
+	var burrow := _frontmost(p, "burrows")
+	if burrow != null:
+		return burrow
 	var rock := _frontmost(p, "boulders")
 	var tree := _frontmost(p, "trees")
 	if rock != null and tree != null:
