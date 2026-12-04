@@ -32,6 +32,7 @@ var home: Node2D
 const DIET := "plant"
 var diet := DIET # what feeds it (ItemData.food)
 var friend: Node2D = null # the one who fed it
+var follow_off := Vector2.from_angle(randf() * TAU) * randf_range(FOLLOW_STOP * 0.7, FOLLOW_STOP * 2.2) # where it stands around its friend
 var friendly_left := 0.0 # seconds it stays friendly (follows `friend`)
 var hp: int = DATA.hit_points
 var cleared := false # dead
@@ -198,11 +199,11 @@ func _process(delta: float) -> void:
 				remove_from_group("living")
 				queue_free()
 		State.FOLLOW:
-			var off := position - friend.position
-			var d := off.length()
-			if d > FOLLOW_STOP + 8.0:
+			var spot := friend.position + follow_off # each follower keeps its own spot, so they don't pile up
+			var d := position.distance_to(spot)
+			if d > 8.0:
 				hopping = true
-				_step_to(friend.position + (off / d) * FOLLOW_STOP, RUN_SPEED if d > 220.0 else WALK_SPEED * 2.2, delta)
+				_step_to(spot, RUN_SPEED if d > 220.0 else WALK_SPEED * 2.2, delta)
 		State.FOOD:
 			if not is_instance_valid(target) or target.is_queued_for_deletion() or (not _is_item(target) and target.cleared):
 				state = State.IDLE

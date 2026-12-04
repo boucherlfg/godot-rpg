@@ -32,6 +32,7 @@ const BASE_Y := -7.0
 var home: Node2D
 var diet := "meat" # what feeds it (ItemData.food)
 var friend: Node2D = null # the one who fed it
+var follow_off := Vector2.from_angle(randf() * TAU) * randf_range(FOLLOW_STOP * 0.7, FOLLOW_STOP * 2.2) # where it stands around its friend
 var friendly_left := 0.0 # seconds it stays friendly (follows `friend`)
 var state := State.IDLE
 var hp: int = DATA.hit_points
@@ -228,11 +229,11 @@ func _process(delta: float) -> void:
 					state = State.IDLE
 					pause_left = randf_range(1.0, 4.0)
 		State.FOLLOW:
-			var off := position - friend.position
-			var d := off.length()
-			if d > FOLLOW_STOP + 8.0:
+			var spot := friend.position + follow_off # each follower keeps its own spot, so they don't pile up
+			var d := position.distance_to(spot)
+			if d > 8.0:
 				hopping = true
-				_step_to(friend.position + (off / d) * FOLLOW_STOP, RUN_SPEED if d > 240.0 else WALK_SPEED * 2.4, delta)
+				_step_to(spot, RUN_SPEED if d > 240.0 else WALK_SPEED * 2.4, delta)
 		State.FOOD:
 			if not _alive(target):
 				state = State.IDLE
