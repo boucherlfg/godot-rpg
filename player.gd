@@ -23,6 +23,8 @@ const FRONT := 0
 const BACK := 1
 
 var inventory: Node
+var world_rect := Rect2(-1e9, -1e9, 2e9, 2e9) # set by main; keeps the player inside the world
+var holding := false # left button held in the world: keep walking toward the cursor
 var target := Vector2.ZERO
 var moving := false
 var phase := 0.0
@@ -49,11 +51,10 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
+			holding = true
 			_walk_to(get_global_mouse_position())
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			_try_attack(get_global_mouse_position())
-	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		_walk_to(get_global_mouse_position())
 
 
 func _walk_to(p: Vector2) -> void:
@@ -145,6 +146,13 @@ func _chop(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# Held button: follow the cursor, even while the camera scrolls under a still mouse.
+	if holding:
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_walk_to(get_global_mouse_position())
+		else:
+			holding = false
+
 	# Keep chopping only while the axe stays selected.
 	if attack_target != null and (attack_target.is_stump or inventory.selected_item() != "axe"):
 		_cancel_attack()
@@ -159,6 +167,7 @@ func _process(delta: float) -> void:
 			position += to.normalized() * step
 			if absf(to.y) > 1.0:
 				sprite.frame = BACK if to.y < 0.0 else FRONT
+	position = position.clamp(world_rect.position, world_rect.end)
 	_push_out_of_trees()
 	_pick_up_drops(delta)
 

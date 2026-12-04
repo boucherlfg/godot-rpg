@@ -1,31 +1,56 @@
 extends Node2D
-## Simple grass field with a click marker.
+## A large grass world (100 x 100 tiles) full of trees, with a camera that follows the player.
 
-var marker_pos := Vector2.ZERO
-var marker_time := 0.0
-
+const TILE_PX := 64 # one grass tile (16px art at 4x)
+const WORLD_TILES := 100
+const WORLD_SIZE := Vector2(WORLD_TILES * TILE_PX, WORLD_TILES * TILE_PX)
 
 const TREE_SCALE := 2.0
 const TREE_H := 40
+const TREE_COUNT := 1800 # scattered trees, on top of the border ring
+const TREE_SPACING := 56.0 # minimum distance between trees
+const BORDER_STEP := 64.0
+const SPAWN_CLEAR := 140.0
 
 const TreeScript := preload("res://tree.gd")
 const LogScript := preload("res://log_drop.gd")
 
 var inventory: Node
+var marker_pos := Vector2.ZERO
+var marker_time := 0.0
 
 
 func _ready() -> void:
 	y_sort_enabled = true # trees and player overlap correctly by depth
 	inventory = preload("res://inventory.gd").new()
 	add_child(inventory)
-	$Player.inventory = inventory
+
+	var player: Node2D = $Player
+	player.position = WORLD_SIZE / 2.0
+	player.inventory = inventory
+	player.world_rect = Rect2(Vector2.ZERO, WORLD_SIZE).grow(-16.0)
+	player.target_set.connect(_on_target_set)
+	_add_camera(player)
+
 	var layer := CanvasLayer.new()
 	var hud: Control = preload("res://hud.gd").new()
 	hud.inventory = inventory
 	layer.add_child(hud)
 	add_child(layer)
-	$Player.target_set.connect(_on_target_set)
-	_spawn_trees()
+
+	_spawn_trees(player.position)
+
+
+func _add_camera(player: Node2D) -> void:
+	var cam := Camera2D.new()
+	cam.position_smoothing_enabled = true
+	cam.position_smoothing_speed = 8.0
+	cam.limit_left = 0
+	cam.limit_top = 0
+	cam.limit_right = int(WORLD_SIZE.x)
+	cam.limit_bottom = int(WORLD_SIZE.y)
+	player.add_child(cam)
+	cam.reset_smoothing()
 
 
 func _on_tree_chopped(tree: Node2D) -> void:
@@ -38,41 +63,55 @@ func _on_tree_chopped(tree: Node2D) -> void:
 		tw.tween_property(log_item, "position", dest, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func _spawn_trees() -> void:
-	var size := get_viewport_rect().size
-	var tex: Texture2D = preload("res://assets/tree.png")
+func _spawn_trees(spawn: Vector2) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12345
 	var spots: Array[Vector2] = []
-	# Ring of trees around the edges.
-	var step := 90.0
-	var x := 40.0
-	while x < size.x:
-		spots.append(Vector2(x + rng.randf_range(-15, 15), 70 + rng.randf_range(-10, 15)))
-		spots.append(Vector2(x + rng.randf_range(-15, 15), size.y - 8 + rng.randf_range(-5, 0)))
-		x += step
-	var y := 160.0
-	while y < size.y - 60.0:
-		spots.append(Vector2(30 + rng.randf_range(-10, 15), y + rng.randf_range(-15, 15)))
-		spots.append(Vector2(size.x - 30 + rng.randf_range(-15, 10), y + rng.randf_range(-15, 15)))
-		y += step
-	# A few scattered inside, keeping the spawn area clear.
-	var inner := 0
-	while inner < 7:
-		var p := Vector2(rng.randf_range(140, size.x - 140), rng.randf_range(150, size.y - 90))
-		if p.distance_to($Player.position) > 130.0:
-			spots.append(p)
-			inner += 1
+
+	# Ring of trees along the world border.
+	var t := BORDER_STEP / 2.0
+	while t < WORLD_SIZE.x:
+		spots.append(Vector2(t + rng.randf_range(-12, 12), 40 + rng.randf_range(-6, 12)))
+		spots.append(Vector2(t + rng.randf_range(-12, 12), WORLD_SIZE.y - 14 + rng.randf_range(-6, 0)))
+		spots.append(Vector2(30 + rng.randf_range(-6, 12), t + rng.randf_range(-12, 12)))
+		spots.append(Vector2(WORLD_SIZE.x - 30 + rng.randf_range(-12, 6), t + rng.randf_range(-12, 12)))
+		t += BORDER_STEP
+
+	# Scatter the rest with a minimum spacing (spatial hash keeps this fast).
+	var cell := TREE_SPACING
+	var grid := {}
 	for p in spots:
-		var t := TreeScript.new()
-		t.chopped.connect(_on_tree_chopped)
-		t.texture = tex
-		t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		t.scale = Vector2(TREE_SCALE, TREE_SCALE)
-		t.offset = Vector2(0, -(TREE_H / 2.0 - 2.0)) # trunk base at the node origin
-		t.position = p
-		t.add_to_group("trees")
-		add_child(t)
+		grid[Vector2i(p / cell)] = grid.get(Vector2i(p / cell), []) + [p]
+	var placed := 0
+	var attempts := 0
+	while placed < TREE_COUNT and attempts < TREE_COUNT * 30:
+		attempts += 1
+		var p := Vector2(rng.randf_range(80, WORLD_SIZE.x - 80), rng.randf_range(110, WORLD_SIZE.y - 60))
+		if p.distance_to(spawn) < SPAWN_CLEAR:
+			continue
+		var c := Vector2i(p / cell)
+		var ok := true
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				for q in grid.get(c + Vector2i(dx, dy), []):
+					if p.distance_to(q) < TREE_SPACING:
+						ok = false
+		if ok:
+			grid[c] = grid.get(c, []) + [p]
+			spots.append(p)
+			placed += 1
+
+	var tex: Texture2D = preload("res://assets/tree.png")
+	for p in spots:
+		var tree := TreeScript.new()
+		tree.chopped.connect(_on_tree_chopped)
+		tree.texture = tex
+		tree.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tree.scale = Vector2(TREE_SCALE, TREE_SCALE)
+		tree.offset = Vector2(0, -(TREE_H / 2.0 - 2.0)) # trunk base at the node origin
+		tree.position = p
+		tree.add_to_group("trees")
+		add_child(tree)
 
 
 func _on_target_set(pos: Vector2) -> void:
@@ -83,15 +122,14 @@ func _on_target_set(pos: Vector2) -> void:
 func _process(delta: float) -> void:
 	if marker_time > 0.0:
 		marker_time -= delta
-	queue_redraw()
+		queue_redraw()
 
 
 func _draw() -> void:
-	var size := get_viewport_rect().size
-	# Tile the 16px grass texture at 4x scale.
+	# Tile the 16px grass texture at 4x scale over the whole world.
 	var grass: Texture2D = preload("res://assets/grass.png")
 	draw_set_transform(Vector2.ZERO, 0, Vector2(4, 4))
-	draw_texture_rect(grass, Rect2(Vector2.ZERO, size / 4.0), true)
+	draw_texture_rect(grass, Rect2(Vector2.ZERO, WORLD_SIZE / 4.0), true)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	if marker_time > 0.0:
 		var r := 8.0 + (0.6 - marker_time) * 20.0

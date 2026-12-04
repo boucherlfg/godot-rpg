@@ -17,9 +17,14 @@ var tree_tex: Texture2D
 var regrow_left := 0.0 # seconds until a stump grows back into a tree
 
 
+func _ready() -> void:
+	set_process(false) # only runs while shaking or regrowing (there are ~2000 trees)
+
+
 func hit() -> void:
 	if is_stump:
 		return
+	set_process(true)
 	hp -= 1
 	shake = SHAKE_TIME
 	if hp <= 0:
@@ -53,5 +58,7 @@ func _process(delta: float) -> void:
 	if shake > 0.0:
 		shake -= delta
 		rotation = sin(shake * 70.0) * 0.07 * clampf(shake / SHAKE_TIME, 0.0, 1.0) if not is_stump else 0.0
-	elif rotation != 0.0:
+	else:
 		rotation = 0.0
+		if not is_stump:
+			set_process(false)
