@@ -23,7 +23,6 @@ const MAX_BOULDERS := 600
 const BOULDER_SPAWN_MIN := 60.0
 const BOULDER_SPAWN_MAX := 120.0
 const BOULDER_SPACING := 64.0 # minimum distance from any other tree or boulder
-const GEM_CHANCE := 0.25 # chance that a broken boulder holds a gem
 const DROP_REACH := 90.0 # farthest a dragged-out stack lands from the player
 const DROPPED_LIFETIME_MIN := 30.0 # seconds before an item the player dropped disappears
 const DROPPED_LIFETIME_MAX := 60.0
@@ -52,8 +51,7 @@ const SHED_ACTIVE_RANGE := 650.0 # only trees about this close to the player she
 const SHED_LIFETIME := 45.0 # shed items vanish after this long
 const SHED_DROP_CAP := 150 # max shed items lying around at once
 const SHED_CHECK_EVERY := 0.25
-# [item, weight]
-const SHED_TABLE := [["leaf", 50.0], ["branch", 20.0], ["berry", 15.0], ["acorn", 15.0]]
+const Data := preload("res://data/data.gd")
 
 var inventory: Node
 var clock := 0.0
@@ -108,14 +106,18 @@ func _add_camera(player: Node2D) -> void:
 
 
 func _on_tree_chopped(tree: Node2D) -> void:
-	# A felled tree drops logs, branches and 0-2 acorns.
-	_drop_items(tree.position, "log", randi_range(2, 3))
-	_drop_items(tree.position, "branch", randi_range(1, 3))
-	_drop_items(tree.position, "acorn", randi_range(0, 2))
+	_drop_rolled(tree.position, Data.prop("tree")) # logs, branches, 0-2 acorns
 
 
 func _on_stump_cleared(tree: Node2D) -> void:
-	_drop_items(tree.position, "log", randi_range(1, 2))
+	_drop_rolled(tree.position, Data.prop("stump"))
+
+
+## Drops whatever the prop's data says it yields (see PropData.drops).
+func _drop_rolled(at: Vector2, prop: Resource, veg := "") -> void:
+	var rolled: Dictionary = prop.roll_drops()
+	for item in rolled:
+		_drop_items(at, veg if item == "@veg" else item, rolled[item])
 
 
 func _drop_items(at: Vector2, item: String, count: int) -> void:
@@ -150,21 +152,9 @@ func _on_inventory_drop(slot: int, _screen_pos: Vector2) -> void:
 	tw.tween_property(drop, "position", dest, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-func _pick_shed_item() -> String:
-	var total := 0.0
-	for e in SHED_TABLE:
-		total += e[1]
-	var r := randf() * total
-	for e in SHED_TABLE:
-		r -= e[1]
-		if r <= 0.0:
-			return e[0]
-	return SHED_TABLE[0][0]
-
-
 func _shed_from(tree: Node2D) -> void:
 	var drop := DropScript.new()
-	drop.item = _pick_shed_item()
+	drop.item = Data.prop("tree").pick_shed()
 	drop.lifetime = SHED_LIFETIME
 	# Starts up in the canopy and falls to a random spot within SHED_RADIUS of the trunk.
 	drop.position = tree.position + Vector2(randf_range(-18, 18), -52)
@@ -262,11 +252,7 @@ func _add_boulder(p: Vector2) -> Node2D:
 
 
 func _on_boulder_destroyed(boulder: Node2D) -> void:
-	# A broken boulder drops rocks, plus flints, ores and (rarely) a gem.
-	_drop_items(boulder.position, "rock", randi_range(2, 4))
-	_drop_items(boulder.position, "flint", randi_range(0, 2))
-	_drop_items(boulder.position, "ore", randi_range(0, 2))
-	_drop_items(boulder.position, "gem", 1 if randf() < GEM_CHANCE else 0)
+	_drop_rolled(boulder.position, Data.prop("boulder")) # rocks, flints, ores, rarely a gem
 	_unreserve(boulder.position) # the spot is free again
 
 

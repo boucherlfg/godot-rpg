@@ -110,7 +110,7 @@ func _draw() -> void:
 		var s: Dictionary = inventory.slots[i]
 		if s.is_empty():
 			continue
-		var idx: int = inventory.ICONS[s["item"]]
+		var idx: int = inventory.icon_index(s["item"])
 		var isz := 16.0 * ICON_SCALE
 		var dst := Rect2(r.position + (Vector2(SLOT, SLOT) - Vector2(isz, isz)) / 2.0, Vector2(isz, isz))
 		var fade := Color(1, 1, 1, 0.3 if i == drag_from else 1.0) # the slot being dragged looks empty-ish
@@ -130,7 +130,7 @@ func _draw_drag(font: Font) -> void:
 	var s: Dictionary = inventory.slots[drag_from]
 	if s.is_empty():
 		return
-	var idx: int = inventory.ICONS[s["item"]]
+	var idx: int = inventory.icon_index(s["item"])
 	var isz := 16.0 * ICON_SCALE * 1.15
 	draw_texture_rect_region(icons, Rect2(mouse - Vector2(isz, isz) / 2.0, Vector2(isz, isz)),
 			Rect2(idx * 16, 0, 16, 16), Color(1, 1, 1, 0.9))

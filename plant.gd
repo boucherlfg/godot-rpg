@@ -1,6 +1,6 @@
 extends Sprite2D
 ## A wild vegetable plant (modelled on the wild plants in the farmin project). It grows through
-## 3 stages, STAGE_MIN-STAGE_MAX seconds each. A ripe plant yields YIELD_MIN-YIELD_MAX of its
+## 3 stages, STAGE_MIN-STAGE_MAX seconds each. A ripe plant yields the amount in data/props/plant.tres of its
 ## vegetable when foraged; a younger one is just pulled up for nothing. Foraging takes FORAGE_HITS
 ## swings and works with any item in hand. Plants are walk-through.
 
@@ -8,9 +8,8 @@ signal foraged(plant: Node2D, veg: String, count: int)
 
 const STAGE_MIN := 40.0
 const STAGE_MAX := 80.0
-const YIELD_MIN := 1
-const YIELD_MAX := 3
-const FORAGE_HITS := 2
+const DATA: Resource = preload("res://data/props/plant.tres")
+const FORAGE_HITS: int = DATA.hit_points
 const RIPE_STAGE := 2
 
 ## Vegetable -> value; rarer plants are the more valuable ones (spawn weight = 1 / value, as in farmin).
@@ -78,7 +77,7 @@ func hit() -> bool:
 		return false
 	cleared = true
 	remove_from_group("plants")
-	foraged.emit(self, veg, randi_range(YIELD_MIN, YIELD_MAX) if is_ripe() else 0)
+	foraged.emit(self, veg, DATA.roll_drops().get("@veg", 0) if is_ripe() else 0)
 	queue_free()
 	return true
 

@@ -17,8 +17,9 @@ const CHOP_INTERVAL := 0.4 # seconds per swing (was 0.7)
 const CHOP_WINDUP := 0.3 # fraction of the swing spent winding up
 const CHOP_HIT_AT := 0.45 # fraction of the swing at which the axe lands
 const CHOP_LEAN := deg_to_rad(22.0)
-## Which tool works on what: right-click a target from the group while holding the tool.
+## Which tool kind (ItemData.tool_kind) works on what: right-click a target from the group.
 const TOOL_TARGETS := {"axe": "trees", "pickaxe": "boulders"}
+const Data := preload("res://data/data.gd")
 const PLANT_TIME := 0.5 # seconds to plant an acorn
 const PLANT_REACH := 48.0 # how close the player must stand to plant
 const PICKUP_RANGE := 24.0
@@ -78,12 +79,13 @@ func _try_attack(p: Vector2) -> void:
 	if inventory == null:
 		return
 	var tool: String = inventory.selected_item() # "" when the slot is empty
-	if tool == "acorn":
+	var data: Resource = Data.item(tool) if tool != "" else null
+	if data != null and data.plants_tree:
 		_try_plant(p)
 		return
 	var found: Node2D = null
-	if TOOL_TARGETS.has(tool):
-		found = _target_at(p, TOOL_TARGETS[tool])
+	if data != null and TOOL_TARGETS.has(data.tool_kind):
+		found = _target_at(p, TOOL_TARGETS[data.tool_kind])
 	if found == null:
 		found = _target_at(p, "plants") # foraging wild plants works with anything in hand
 	if found == null:
@@ -107,6 +109,11 @@ func _try_plant(p: Vector2) -> void:
 		_approach_plant_spot()
 
 
+func _holding_seed() -> bool:
+	var item: String = inventory.selected_item()
+	return item != "" and Data.item(item).plants_tree
+
+
 func _approach_plant_spot() -> void:
 	var away := position - plant_pos
 	var dir := away.normalized() if away.length() > 0.001 else Vector2.DOWN
@@ -121,7 +128,7 @@ func _do_plant(delta: float) -> void:
 	sprite.rotation = dir * sin(k * PI) * deg_to_rad(16.0)
 	if k >= 1.0:
 		planting = false
-		if inventory.selected_item() == "acorn" and world.plant_acorn(plant_pos):
+		if _holding_seed() and world.plant_acorn(plant_pos):
 			inventory.consume_selected()
 
 
@@ -233,7 +240,7 @@ func _process(delta: float) -> void:
 	_push_out_of_trees()
 	_pick_up_drops(delta)
 
-	if planting and inventory.selected_item() != "acorn":
+	if planting and not _holding_seed():
 		planting = false # switched items
 	if planting and not moving:
 		if position.distance_to(plant_pos) <= PLANT_REACH:

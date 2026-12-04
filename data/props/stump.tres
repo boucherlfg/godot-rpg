@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PropData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/prop_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Stump"
+tool_kind = "axe"
+hit_points = 3
+drops = [{"item": "log", "min": 1, "max": 2, "chance": 1.0}]
+shed = []

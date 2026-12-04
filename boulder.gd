@@ -6,7 +6,8 @@ signal destroyed(boulder: Node2D)
 
 const SHEET: Texture2D = preload("res://assets/boulder.png")
 const FRAMES := 3
-const MAX_HP := 6
+const DATA: Resource = preload("res://data/props/boulder.tres")
+const MAX_HP: int = DATA.hit_points
 const SHAKE_TIME := 0.2
 
 var radius := 20.0 # collision radius (pixels)

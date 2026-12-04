@@ -15,7 +15,7 @@ var age := 0.0
 func _ready() -> void:
 	var atlas := AtlasTexture.new()
 	atlas.atlas = preload("res://assets/items.png")
-	atlas.region = Rect2(preload("res://inventory.gd").ICONS[item] * 16, 0, 16, 16)
+	atlas.region = Rect2(preload("res://inventory.gd").icon_index(item) * 16, 0, 16, 16)
 	texture = atlas
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	scale = Vector2(2, 2)

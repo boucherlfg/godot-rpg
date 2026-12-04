@@ -9,8 +9,10 @@ signal stump_cleared(tree: Node2D) # stump chopped away
 
 enum Stage { SPROUT, YOUNG, MATURE }
 
-const MAX_HP := 5
-const STUMP_HP := 3
+const TREE_DATA: Resource = preload("res://data/props/tree.tres")
+const STUMP_DATA: Resource = preload("res://data/props/stump.tres")
+const MAX_HP: int = TREE_DATA.hit_points
+const STUMP_HP: int = STUMP_DATA.hit_points
 const MATURE_TEX: Texture2D = preload("res://assets/tree.png")
 const YOUNG_TEX: Texture2D = preload("res://assets/young.png")
 const SPROUT_TEX: Texture2D = preload("res://assets/sprout.png")
