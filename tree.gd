@@ -27,7 +27,6 @@ var stage := Stage.MATURE
 var hp := MAX_HP
 var is_stump := false
 var cleared := false # stump chopped away: nothing visible or solid until it regrows
-var radius := 14.0 # trunk collision radius
 var shake := 0.0
 var regrow_left := 0.0 # seconds until a stump / cleared spot grows back into a tree
 var grow_left := 0.0 # seconds until a sprout / young tree reaches its next stage
@@ -46,7 +45,6 @@ func _ready() -> void:
 func make_sprout() -> void:
 	stage = Stage.SPROUT
 	texture = SPROUT_TEX
-	radius = 0.0 # walk-through
 	grow_left = randf_range(GROW_MIN, GROW_MAX)
 	set_process(true)
 
@@ -67,7 +65,6 @@ func hit() -> bool:
 	if is_stump:
 		cleared = true
 		visible = false
-		radius = 0.0
 		shake = 0.0
 		rotation = 0.0
 		stump_cleared.emit(self)
@@ -75,7 +72,6 @@ func hit() -> bool:
 		is_stump = true
 		texture = STUMP_TEX
 		hp = STUMP_HP
-		radius = 10.0
 		shake = 0.0
 		rotation = 0.0
 		regrow_left = randf_range(REGROW_MIN, REGROW_MAX)
@@ -89,7 +85,6 @@ func _regrow() -> void:
 	visible = true
 	texture = MATURE_TEX
 	hp = MAX_HP
-	radius = 14.0
 	shake = SHAKE_TIME # little wobble as it pops back
 
 
@@ -98,13 +93,11 @@ func _grow() -> void:
 	if stage == Stage.SPROUT:
 		stage = Stage.YOUNG
 		texture = YOUNG_TEX
-		radius = 8.0
 		grow_left = randf_range(GROW_MIN, GROW_MAX)
 	else:
 		stage = Stage.MATURE
 		texture = MATURE_TEX
 		hp = MAX_HP
-		radius = 14.0
 
 
 func tooltip_title() -> String:

@@ -21,8 +21,7 @@ var veg := "turnip"
 var stage := 0
 var grow_left := 0.0
 var hp := FORAGE_HITS
-var radius := 0.0 # walk-through
-var cleared := false # set once picked; solids/targets share this flag
+var cleared := false # set once picked; targets share this flag
 var shake := 0.0
 
 

@@ -10,7 +10,6 @@ const FRAME_H := 28
 const SPRITE_SCALE := 3.0
 const SWAY_ANGLE := deg_to_rad(8.0)
 const SWAY_SPEED := 14.0 # radians/sec of the sine phase
-const PLAYER_RADIUS := 8.0
 const REACH := 40.0 # max distance from a trunk to chop it
 const STAND_DIST := 30.0 # where the player stops next to the trunk
 const CHOP_INTERVAL := 0.4 # seconds per swing (was 0.7)
@@ -160,18 +159,6 @@ func _target_at(p: Vector2, groups: Array) -> Node2D:
 	return best
 
 
-func _push_out_of_trees() -> void:
-	# Trunks and boulders are circles; slide around them instead of walking through.
-	for t in get_tree().get_nodes_in_group("solids"):
-		if t.cleared or t.radius <= 0.0: # cleared spots and sprouts are walk-through
-			continue
-		var min_dist: float = t.radius + PLAYER_RADIUS
-		var off := position - (t as Node2D).position
-		var d := off.length()
-		if d < min_dist:
-			position = (t as Node2D).position + (off / d if d > 0.001 else Vector2.DOWN) * min_dist
-
-
 func _pick_up_drops(delta: float) -> void:
 	for d in get_tree().get_nodes_in_group("drops"):
 		var dist := position.distance_to(d.position)
@@ -241,7 +228,6 @@ func _process(delta: float) -> void:
 		else:
 			position += to.normalized() * step
 	position = position.clamp(world_rect.position, world_rect.end)
-	_push_out_of_trees()
 	_pick_up_drops(delta)
 
 	if planting and not _holding_seed():

@@ -10,8 +10,7 @@ const DATA: Resource = preload("res://data/props/boulder.tres")
 const MAX_HP: int = DATA.hit_points
 const SHAKE_TIME := 0.2
 
-var radius := 20.0 # collision radius (pixels)
-var cleared := false # set when broken; solids share this flag with trees
+var cleared := false # set when broken; targets share this flag
 var hp := MAX_HP
 var shake := 0.0
 
@@ -21,7 +20,6 @@ func _init() -> void:
 	hframes = FRAMES
 	frame = randi() % FRAMES
 	add_to_group("boulders")
-	add_to_group("solids")
 
 
 func _ready() -> void:
@@ -39,7 +37,6 @@ func hit() -> bool:
 		return false
 	cleared = true
 	remove_from_group("boulders")
-	remove_from_group("solids")
 	destroyed.emit(self)
 	queue_free()
 	return true

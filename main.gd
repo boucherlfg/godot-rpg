@@ -331,7 +331,6 @@ func _add_tree(p: Vector2) -> Node2D:
 	tree.position = p
 	tree.next_shed = clock + randf_range(SHED_MIN, SHED_MAX)
 	tree.add_to_group("trees")
-	tree.add_to_group("solids")
 	add_child(tree)
 	return tree
 
