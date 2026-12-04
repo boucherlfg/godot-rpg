@@ -22,13 +22,11 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, size), Color("5a9e4b"))
-	# Checker pattern for a sense of movement.
-	var tile := 64
-	for x in range(0, int(size.x) / tile + 1):
-		for y in range(0, int(size.y) / tile + 1):
-			if (x + y) % 2 == 0:
-				draw_rect(Rect2(x * tile, y * tile, tile, tile), Color("62a853"))
+	# Tile the 16px grass texture at 4x scale.
+	var grass: Texture2D = preload("res://assets/grass.png")
+	draw_set_transform(Vector2.ZERO, 0, Vector2(4, 4))
+	draw_texture_rect(grass, Rect2(Vector2.ZERO, size / 4.0), true)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	if marker_time > 0.0:
 		var r := 8.0 + (0.6 - marker_time) * 20.0
 		draw_arc(marker_pos, r, 0, TAU, 24, Color(1, 1, 1, marker_time / 0.6), 2.0)
