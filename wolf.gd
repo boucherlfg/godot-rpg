@@ -1,7 +1,8 @@
 extends Sprite2D
 ## A wolf that lives at a den. It wanders around the den. Every HUNGER_MIN-HUNGER_MAX seconds it gets
 ## hungry: it goes for the nearest meat or bone lying around; if there is none it hunts the nearest
-## rabbit. A wolf fights back against anything that attacks it (it keeps after the attacker for
+## rabbit. While hungry it is jittery: it also attacks any other living thing that comes close, except
+## someone holding food it eats (or its friend). A wolf fights back against anything that attacks it (it keeps after the attacker for
 ## AGGRO_TIME seconds after the last hit). Dies after hit_points hits and drops what data/props/wolf.tres says.
 
 signal died(wolf: Node2D, prop_id: String)
@@ -21,6 +22,7 @@ const EAT_TIME := 1.5
 const BITE_INTERVAL := 0.8
 const FRIENDLY_TIME := 60.0
 const FOLLOW_STOP := 70.0
+const JITTER_RANGE := 100.0 # a hungry wolf attacks any living thing this close
 const HUNGER_MIN := 40.0
 const HUNGER_MAX := 80.0
 const AGGRO_TIME := 8.0
@@ -41,6 +43,7 @@ var aggro_left := 0.0
 var pause_left := randf_range(0.5, 3.0)
 var hunger_left := randf_range(HUNGER_MIN, HUNGER_MAX)
 var search_left := 0.0
+var jitter_left := 0.0
 var eat_left := 0.0
 var bite_left := 0.0
 var phase := 0.0
@@ -130,6 +133,27 @@ func _find_food() -> Node2D:
 	return best
 
 
+## While hungry: the nearest living thing (not a wolf, not its friend, not someone offering it food)
+## that is within JITTER_RANGE, or null.
+func _jitter_victim() -> Node2D:
+	var best: Node2D = null
+	var best_d := JITTER_RANGE * JITTER_RANGE
+	for n in get_tree().get_nodes_in_group("living"):
+		if n == self or n.is_in_group("wolves") or not n.has_method("hit") and not n.has_method("take_hit"):
+			continue
+		if (n == friend and is_friendly()) or _offers_food(n):
+			continue
+		var sq := position.distance_squared_to(n.position)
+		if sq < best_d:
+			best_d = sq
+			best = n
+	return best
+
+
+func _offers_food(n) -> bool:
+	return is_instance_valid(n) and n.has_method("offers_food") and n.offers_food(diet)
+
+
 func _step_to(p: Vector2, speed: float, delta: float) -> bool:
 	var to := p - position
 	if absf(to.x) > 1.0:
@@ -174,6 +198,15 @@ func _process(delta: float) -> void:
 		elif state != State.FIGHT:
 			state = State.FIGHT
 			target = aggro
+	# Jittery when hungry: lashes out at whatever comes close.
+	if is_hungry() and (state == State.IDLE or state == State.WALK or state == State.FOOD):
+		jitter_left -= delta
+		if jitter_left <= 0.0:
+			jitter_left = 0.2
+			var victim := _jitter_victim()
+			if victim != null:
+				target = victim
+				state = State.HUNT
 	match state:
 		State.IDLE, State.WALK:
 			if is_hungry():
@@ -221,7 +254,7 @@ func _process(delta: float) -> void:
 				state = State.IDLE
 				pause_left = randf_range(1.0, 3.0)
 		State.HUNT, State.FIGHT:
-			if not _alive(target):
+			if not _alive(target) or (state == State.HUNT and _offers_food(target)):
 				state = State.IDLE
 				search_left = 0.6 # let the meat drop, then go eat it
 			else:
