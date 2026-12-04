@@ -69,22 +69,25 @@ func _add_camera(player: Node2D) -> void:
 
 
 func _on_tree_chopped(tree: Node2D) -> void:
-	_drop_logs(tree.position, randi_range(2, 3))
+	# A felled tree drops logs, branches and 0-2 acorns.
+	_drop_items(tree.position, "log", randi_range(2, 3))
+	_drop_items(tree.position, "branch", randi_range(1, 3))
+	_drop_items(tree.position, "acorn", randi_range(0, 2))
 
 
 func _on_stump_cleared(tree: Node2D) -> void:
-	_drop_logs(tree.position, randi_range(1, 2))
+	_drop_items(tree.position, "log", randi_range(1, 2))
 
 
-func _drop_logs(at: Vector2, count: int) -> void:
+func _drop_items(at: Vector2, item: String, count: int) -> void:
 	for i in count:
-		var log_item := DropScript.new()
-		log_item.item = "log"
-		log_item.position = at
-		add_child(log_item)
+		var drop := DropScript.new()
+		drop.item = item
+		drop.position = at
+		add_child(drop)
 		var dest := at + Vector2(randf_range(-34, 34), randf_range(10, 32))
-		var tw := log_item.create_tween()
-		tw.tween_property(log_item, "position", dest, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var tw := drop.create_tween()
+		tw.tween_property(drop, "position", dest, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _pick_shed_item() -> String:
