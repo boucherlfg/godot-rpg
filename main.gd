@@ -7,9 +7,8 @@ const WORLD_SIZE := Vector2(WORLD_TILES * TILE_PX, WORLD_TILES * TILE_PX)
 
 const TREE_SCALE := 2.0
 const TREE_H := 40
-const TREE_COUNT := 1800 # scattered trees, on top of the border ring
+const TREE_COUNT := 1500 # scattered over the whole world
 const TREE_SPACING := 56.0 # minimum distance between trees
-const BORDER_STEP := 64.0
 const SPAWN_CLEAR := 140.0
 
 const TreeScript := preload("res://tree.gd")
@@ -142,25 +141,14 @@ func _spawn_trees(spawn: Vector2) -> void:
 	rng.seed = 12345
 	var spots: Array[Vector2] = []
 
-	# Ring of trees along the world border.
-	var t := BORDER_STEP / 2.0
-	while t < WORLD_SIZE.x:
-		spots.append(Vector2(t + rng.randf_range(-12, 12), 40 + rng.randf_range(-6, 12)))
-		spots.append(Vector2(t + rng.randf_range(-12, 12), WORLD_SIZE.y - 14 + rng.randf_range(-6, 0)))
-		spots.append(Vector2(30 + rng.randf_range(-6, 12), t + rng.randf_range(-12, 12)))
-		spots.append(Vector2(WORLD_SIZE.x - 30 + rng.randf_range(-12, 6), t + rng.randf_range(-12, 12)))
-		t += BORDER_STEP
-
-	# Scatter the rest with a minimum spacing (spatial hash keeps this fast).
+	# Scatter trees over the whole world with a minimum spacing (spatial hash keeps this fast).
 	var cell := TREE_SPACING
 	var grid := {}
-	for p in spots:
-		grid[Vector2i(p / cell)] = grid.get(Vector2i(p / cell), []) + [p]
 	var placed := 0
 	var attempts := 0
 	while placed < TREE_COUNT and attempts < TREE_COUNT * 30:
 		attempts += 1
-		var p := Vector2(rng.randf_range(80, WORLD_SIZE.x - 80), rng.randf_range(110, WORLD_SIZE.y - 60))
+		var p := Vector2(rng.randf_range(40, WORLD_SIZE.x - 40), rng.randf_range(90, WORLD_SIZE.y - 20))
 		if p.distance_to(spawn) < SPAWN_CLEAR:
 			continue
 		var c := Vector2i(p / cell)
