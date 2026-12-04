@@ -29,8 +29,7 @@ func can_pick() -> bool:
 
 
 func tooltip_title() -> String:
-	var name := preload("res://inventory.gd").display_name(item)
-	return name if count <= 1 else "%s x%d" % [name, count]
+	return preload("res://inventory.gd").display_name(item)
 
 
 func hover_contains(p: Vector2) -> bool:

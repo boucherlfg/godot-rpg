@@ -50,8 +50,7 @@ func _lookup() -> String:
 		var s: Dictionary = inventory.slots[slot]
 		if s.is_empty():
 			return ""
-		var text: String = inventory.display_name(s["item"])
-		return text + " x%d" % s["count"] if s["count"] > 1 else text
+		return inventory.display_name(s["item"])
 	if hud.contains(mouse):
 		return ""
 	var thing := _thing_under(world.get_global_mouse_position())
