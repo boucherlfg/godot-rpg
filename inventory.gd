@@ -5,9 +5,12 @@ signal changed
 
 const SLOT_COUNT := 10
 const STACK_MAX := 99
-const STACKABLE := ["log", "leaf", "branch", "berry", "acorn", "rock"]
+const STACKABLE := ["log", "leaf", "branch", "berry", "acorn", "rock", "flint", "ore", "gem",
+		"turnip", "carrot", "wheat", "potato", "tomato", "corn", "pumpkin"]
 ## Icon index of each item in assets/items.png (16x16 cells).
-const ICONS := {"axe": 0, "log": 1, "leaf": 2, "branch": 3, "berry": 4, "acorn": 5, "pickaxe": 6, "rock": 7}
+const ICONS := {"axe": 0, "log": 1, "leaf": 2, "branch": 3, "berry": 4, "acorn": 5, "pickaxe": 6, "rock": 7,
+		"turnip": 8, "carrot": 9, "wheat": 10, "potato": 11, "tomato": 12, "corn": 13, "pumpkin": 14,
+		"flint": 15, "ore": 16, "gem": 17}
 
 var slots: Array[Dictionary] = []
 var selected := 0:

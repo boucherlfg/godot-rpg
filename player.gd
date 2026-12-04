@@ -71,10 +71,12 @@ func _set_target(p: Vector2) -> void:
 func _try_attack(p: Vector2) -> void:
 	if inventory == null:
 		return
-	var tool: String = inventory.selected_item()
-	if not TOOL_TARGETS.has(tool):
-		return
-	var found := _target_at(p, TOOL_TARGETS[tool])
+	var tool: String = inventory.selected_item() # "" when the slot is empty
+	var found: Node2D = null
+	if TOOL_TARGETS.has(tool):
+		found = _target_at(p, TOOL_TARGETS[tool])
+	if found == null:
+		found = _target_at(p, "plants") # foraging wild plants works with anything in hand
 	if found == null:
 		return
 	attack_target = found

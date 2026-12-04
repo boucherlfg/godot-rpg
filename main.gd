@@ -23,10 +23,21 @@ const MAX_BOULDERS := 600
 const BOULDER_SPAWN_MIN := 60.0
 const BOULDER_SPAWN_MAX := 120.0
 const BOULDER_SPACING := 64.0 # minimum distance from any other tree or boulder
+const GEM_CHANCE := 0.25 # chance that a broken boulder holds a gem
 const CELL := 64.0 # spatial hash cell size (>= every spacing above)
+
+# Wild vegetable plants (from the farmin project): they grow in 3 stages (see plant.gd), and you
+# forage a ripe one for its vegetable. farmin has 24 on a small map; this world is much bigger.
+const WILD_START := 150 # at the start, in random growth stages
+const MAX_WILD := 300 # on the map at once
+const WILD_SPAWN_MIN := 15.0 # seconds between new wild plants
+const WILD_SPAWN_MAX := 35.0
+const WILD_SPACING := 48.0 # minimum distance from any other tree, boulder or plant
+const PLANT_SCALE := 3.0
 
 const TreeScript := preload("res://tree.gd")
 const BoulderScript := preload("res://boulder.gd")
+const PlantScript := preload("res://plant.gd")
 const DropScript := preload("res://drop.gd")
 
 # Trees shed leaves, branches, berries or acorns within 1 m (= one 64px tile) every 60-120 s.
@@ -46,6 +57,7 @@ var clock := 0.0
 var shed_check_left := 0.0
 var sprout_left := randf_range(SPROUT_MIN, SPROUT_MAX)
 var boulder_left := randf_range(BOULDER_SPAWN_MIN, BOULDER_SPAWN_MAX)
+var wild_left := randf_range(WILD_SPAWN_MIN, WILD_SPAWN_MAX)
 var occupied := {} # spatial hash: Vector2i cell -> Array of reserved spots (trees and boulders)
 var player: Node2D
 var marker_pos := Vector2.ZERO
@@ -162,6 +174,8 @@ func _spawn_trees(spawn: Vector2) -> void:
 		_add_tree(p)
 	for p in _scatter(rng, BOULDER_COUNT, BOULDER_SPACING, spawn):
 		_add_boulder(p)
+	for p in _scatter(rng, WILD_START, WILD_SPACING, spawn):
+		_add_plant(p, PlantScript.pick_random_veg(), randi_range(0, 2)) # like farmin: random stages
 
 
 ## Picks `count` random world positions, each at least `spacing` from everything already
@@ -217,8 +231,43 @@ func _add_boulder(p: Vector2) -> Node2D:
 
 
 func _on_boulder_destroyed(boulder: Node2D) -> void:
+	# A broken boulder drops rocks, plus flints, ores and (rarely) a gem.
 	_drop_items(boulder.position, "rock", randi_range(2, 4))
+	_drop_items(boulder.position, "flint", randi_range(0, 2))
+	_drop_items(boulder.position, "ore", randi_range(0, 2))
+	_drop_items(boulder.position, "gem", 1 if randf() < GEM_CHANCE else 0)
 	_unreserve(boulder.position) # the spot is free again
+
+
+func _add_plant(p: Vector2, veg: String, stage: int) -> Node2D:
+	var plant := PlantScript.new()
+	plant.setup(veg, stage)
+	plant.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	plant.scale = Vector2(PLANT_SCALE, PLANT_SCALE)
+	plant.offset = Vector2(0, -8) # 16px art, bottom edge on the node origin
+	plant.position = p
+	plant.foraged.connect(_on_plant_foraged)
+	add_child(plant)
+	return plant
+
+
+func _on_plant_foraged(plant: Node2D, veg: String, count: int) -> void:
+	# A ripe plant drops its vegetable directly (farmin gave seeds here); a young one gives nothing.
+	_drop_items(plant.position, veg, count)
+	_unreserve(plant.position)
+
+
+## Plants one new wild plant (stage 0) at a random free spot, unless MAX_WILD are already out there.
+func _spawn_wild_plant() -> void:
+	if get_tree().get_nodes_in_group("plants").size() >= MAX_WILD:
+		return
+	for attempt in 40:
+		var p := _random_world_point()
+		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not _is_free(p, WILD_SPACING):
+			continue
+		_reserve(p)
+		_add_plant(p, PlantScript.pick_random_veg(), 0)
+		return
 
 
 ## Drops one more boulder at a random free spot, unless there are already MAX_BOULDERS.
@@ -278,6 +327,10 @@ func _process(delta: float) -> void:
 	if boulder_left <= 0.0:
 		boulder_left = randf_range(BOULDER_SPAWN_MIN, BOULDER_SPAWN_MAX)
 		_spawn_boulder()
+	wild_left -= delta
+	if wild_left <= 0.0:
+		wild_left = randf_range(WILD_SPAWN_MIN, WILD_SPAWN_MAX)
+		_spawn_wild_plant()
 	shed_check_left -= delta
 	if shed_check_left <= 0.0:
 		shed_check_left = SHED_CHECK_EVERY
