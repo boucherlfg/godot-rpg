@@ -15,17 +15,17 @@ const SPAWN_CLEAR := 140.0
 const TreeScript := preload("res://tree.gd")
 const DropScript := preload("res://drop.gd")
 
-# Trees shed leaves, branches or berries within 1 m (= one 64px tile) every 30-60 s.
+# Trees shed leaves, branches, berries or acorns within 1 m (= one 64px tile) every 60-120 s.
 const METER := 64.0
 const SHED_RADIUS := 1.0 * METER
-const SHED_MIN := 30.0
-const SHED_MAX := 60.0
+const SHED_MIN := 60.0
+const SHED_MAX := 120.0
 const SHED_ACTIVE_RANGE := 650.0 # only trees about this close to the player shed (keeps the world tidy)
 const SHED_LIFETIME := 45.0 # shed items vanish after this long
 const SHED_DROP_CAP := 150 # max shed items lying around at once
 const SHED_CHECK_EVERY := 0.25
 # [item, weight]
-const SHED_TABLE := [["leaf", 60.0], ["branch", 25.0], ["berry", 15.0]]
+const SHED_TABLE := [["leaf", 50.0], ["branch", 20.0], ["berry", 15.0], ["acorn", 15.0]]
 
 var inventory: Node
 var clock := 0.0
