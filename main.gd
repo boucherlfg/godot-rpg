@@ -56,7 +56,7 @@ const WOLF_SCALE := 2.0
 # Bones lying around turn into graves (see drop.gd), which spawn skeletons (see grave.gd).
 const MAX_GRAVES := 60
 const GRAVE_SCALE := 3.0
-const SHRINE_SCALE := 2.0
+const SHRINE_SCALE := 3.0
 const SHRINE_OFFSET := Vector2(0, -130) # from the world centre (where the player starts)
 const SKELETON_SCALE := 3.0
 const BUSH_SCALE := 2.0 # 32x24 art, same pixel size as the trees
