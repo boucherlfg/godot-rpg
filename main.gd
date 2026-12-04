@@ -217,7 +217,7 @@ func _spawn_trees(spawn: Vector2) -> void:
 	for p in _scatter(rng, BUSH_START, BUSH_SPACING, spawn):
 		_add_bush(p, BushScript.Stage.BUSH)
 	for p in _scatter(rng, BURROW_COUNT, BURROW_SPACING, spawn):
-		_spawn_rabbit(_add_burrow(p))
+		_add_burrow(p) # rabbits only come out later, on the burrow's timer
 
 
 ## Picks `count` random world positions, each at least `spacing` from everything already
