@@ -25,6 +25,8 @@ const BOULDER_SPAWN_MAX := 120.0
 const BOULDER_SPACING := 64.0 # minimum distance from any other tree or boulder
 const GEM_CHANCE := 0.25 # chance that a broken boulder holds a gem
 const DROP_REACH := 90.0 # farthest a dragged-out stack lands from the player
+const DROPPED_LIFETIME_MIN := 30.0 # seconds before an item the player dropped disappears
+const DROPPED_LIFETIME_MAX := 60.0
 const CELL := 64.0 # spatial hash cell size (>= every spacing above)
 
 # Wild vegetable plants (from the farmin project): they grow in 3 stages (see plant.gd), and you
@@ -141,6 +143,7 @@ func _on_inventory_drop(slot: int, _screen_pos: Vector2) -> void:
 	drop.item = s["item"]
 	drop.count = s["count"]
 	drop.armed = false
+	drop.lifetime = randf_range(DROPPED_LIFETIME_MIN, DROPPED_LIFETIME_MAX) # it fades away if left lying
 	drop.position = player.position + Vector2(0, -20)
 	add_child(drop)
 	var tw := drop.create_tween()
