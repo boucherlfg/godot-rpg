@@ -108,7 +108,7 @@ func _try_attack(p: Vector2) -> void:
 	if found == null and data != null and data.tool_kind != "":
 		found = _target_at(p, FORAGE_GROUPS)
 	if found == null:
-		found = _target_at(p, ["animals"]) # fight bare-handed
+		found = _target_at(p, ["animals", "graves"]) # fight bare-handed (graves can be destroyed too)
 	if found == null:
 		if data != null and data.plants != "": # free ground: plant the seed / berry / vegetable
 			_try_plant(p)
@@ -188,7 +188,9 @@ func offers_food(diet: String) -> bool:
 
 
 ## An animal bit the player: loses a hit point (no knockback). At 0 the player wakes up again at the spawn point with full health.
-func take_hit(from: Vector2, damage := 1) -> void:
+func take_hit(from: Vector2, damage := 1, attacker: Node2D = null) -> void:
+	for w in get_tree().get_nodes_in_group("wolves"):
+		w.defend(self, attacker) # friendly wolves go after whoever hit the player
 	hp -= damage
 	since_hit = 0.0
 	regen_t = 0.0

@@ -6,11 +6,14 @@ extends Sprite2D
 signal skeleton_wanted(grave: Node2D)
 
 const SHEET: Texture2D = preload("res://assets/grave.png")
+const DATA: Resource = preload("res://data/props/grave.tres")
 const MAX_SKELETONS := 2
 const RESPAWN_MIN := 60.0
 const RESPAWN_MAX := 120.0
 
 var skeletons: Array[Node2D] = []
+var hp: int = DATA.hit_points
+var cleared := false # destroyed
 var spawn_left := randf_range(RESPAWN_MIN, RESPAWN_MAX)
 
 
@@ -22,6 +25,25 @@ func _init() -> void:
 func live_skeletons() -> int:
 	skeletons = skeletons.filter(func(s): return is_instance_valid(s) and not s.cleared)
 	return skeletons.size()
+
+
+## One hit. Returns true if it destroyed the grave (it drops nothing; its skeletons crumble, see skeleton.gd).
+func hit() -> bool:
+	if cleared:
+		return false
+	hp -= 1
+	modulate = Color(1.0, 0.45, 0.45)
+	create_tween().tween_property(self, "modulate", Color.WHITE, 0.2)
+	if hp > 0:
+		return false
+	cleared = true
+	remove_from_group("graves")
+	queue_free()
+	return true
+
+
+func contains_point(p: Vector2) -> bool:
+	return not cleared and hover_contains(p)
 
 
 func tooltip_title() -> String:

@@ -72,9 +72,17 @@ func contains_point(p: Vector2) -> bool:
 
 ## Called by whoever is about to hit it: the wolf will go after them (and stops being friendly).
 func attacked_by(attacker: Node2D) -> void:
-	friendly_left = 0.0
+	if attacker == friend:
+		friendly_left = 0.0 # it only stops trusting the one who hit it
 	aggro = attacker
 	aggro_left = AGGRO_TIME
+
+
+## The wolf's friend was attacked by `attacker`: a friendly wolf goes after it.
+func defend(who: Node2D, attacker: Node2D) -> void:
+	if is_friendly() and friend == who and attacker != self and attacker != who and _alive(attacker):
+		aggro = attacker
+		aggro_left = AGGRO_TIME
 
 
 ## One hit. Returns true if it killed the wolf.
@@ -174,7 +182,7 @@ func _step_to(p: Vector2, speed: float, delta: float) -> bool:
 
 func _bite(victim: Node2D) -> bool:
 	if victim.has_method("take_hit"): # the player: gets knocked back
-		victim.take_hit(position)
+		victim.take_hit(position, 1, self)
 		return false
 	if victim.has_method("attacked_by"):
 		victim.attacked_by(self)
@@ -187,8 +195,9 @@ func _process(delta: float) -> void:
 		hunger_left -= delta
 	if friendly_left > 0.0:
 		friendly_left -= delta
-		aggro = null # a friend doesn't fight its friend
-		if state != State.FOLLOW and is_friendly():
+		if aggro == friend:
+			aggro = null # a friend doesn't fight its friend
+		if state != State.FOLLOW and aggro == null and is_friendly():
 			state = State.FOLLOW
 			target = null
 	if state == State.FOLLOW and not is_friendly():

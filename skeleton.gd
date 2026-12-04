@@ -108,7 +108,7 @@ func _step_to(p: Vector2, speed: float, delta: float) -> bool:
 
 func _bite(victim: Node2D) -> bool:
 	if victim.has_method("take_hit"): # the player
-		victim.take_hit(position)
+		victim.take_hit(position, 1, self)
 		return false
 	if victim.has_method("attacked_by"):
 		victim.attacked_by(self)
@@ -116,9 +116,11 @@ func _bite(victim: Node2D) -> bool:
 
 
 func _process(delta: float) -> void:
-	if not _alive(home):
-		home = null
-	if home == null:
+	if not _alive(home): # its grave was destroyed: it crumbles
+		cleared = true
+		for g in ["skeletons", "animals", "living"]:
+			remove_from_group(g)
+		queue_free()
 		return
 	var hopping := false
 	if state != State.CHASE:

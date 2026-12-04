@@ -410,17 +410,15 @@ func _spawn_rabbit(burrow: Node2D) -> void:
 	burrow.rabbits.append(rabbit)
 
 
-## A bone lay around too long: it becomes a grave (unless there are already MAX_GRAVES: then it stays a bone).
+## A bone lay around too long: it becomes a grave (unless there are already MAX_GRAVES: then it just disappears).
 func _on_bone_decayed(drop: Node2D) -> void:
 	if not is_instance_valid(drop) or drop.is_queued_for_deletion():
-		return
-	if get_tree().get_nodes_in_group("graves").size() >= MAX_GRAVES:
-		drop.age = 0.0
-		drop.set_process(true)
 		return
 	var p := drop.position
 	drop.remove_from_group("drops")
 	drop.queue_free()
+	if get_tree().get_nodes_in_group("graves").size() >= MAX_GRAVES:
+		return # too many graves: the bone just crumbles away
 	var grave := GraveScript.new()
 	grave.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	grave.scale = Vector2(GRAVE_SCALE, GRAVE_SCALE)
