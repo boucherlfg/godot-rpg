@@ -8,5 +8,5 @@ display_name = "Pumpkin"
 icon_index = 14
 stackable = true
 tool_kind = "none"
-plants = ""
+plants = "plant"
 food = "plant"

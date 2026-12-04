@@ -8,5 +8,5 @@ display_name = "Tomato"
 icon_index = 12
 stackable = true
 tool_kind = "none"
-plants = ""
+plants = "plant"
 food = "plant"

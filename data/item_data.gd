@@ -10,7 +10,7 @@ extends Resource
 ## "" for plain items, otherwise the kind of tool this is ("axe", "pickaxe").
 @export_enum("none", "axe", "pickaxe") var tool_kind := "none"
 ## Right-clicking free ground with this item selected plants something and uses one up:
-## "tree" (a sprout) or "bush" (a young bush). "" means it can't be planted.
+## "tree" (a sprout), "bush" (a young bush) or "plant" (a wild plant of that vegetable). "" means it can't be planted.
 @export var plants := ""
 ## What kind of animal eats it when hungry: "plant" (rabbits: berries, vegetables, leaves),
 ## "meat" (wolves: meat, bones), or "" for nothing.

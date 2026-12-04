@@ -344,24 +344,31 @@ func _add_tree(p: Vector2) -> Node2D:
 	return tree
 
 
-## Whether the player may plant `item` (an acorn or berry) at p: free ground inside the world,
+## Whether the player may plant `item` (an acorn, berry or vegetable) at p: free ground inside the world,
 ## and the tree / bush cap not reached.
 func can_plant_at(p: Vector2, item := "acorn") -> bool:
-	if Data.item(item).plants == "bush":
+	var kind: String = Data.item(item).plants
+	if kind == "bush":
 		if get_tree().get_nodes_in_group("bushes").size() >= MAX_BUSHES:
+			return false
+	elif kind == "plant":
+		if get_tree().get_nodes_in_group("plants").size() >= MAX_WILD:
 			return false
 	elif get_tree().get_nodes_in_group("trees").size() >= MAX_TREES:
 		return false
 	return Rect2(40, 90, WORLD_SIZE.x - 80, WORLD_SIZE.y - 110).has_point(p) and _is_free(p, TREE_SPACING)
 
 
-## Plants a sprout (acorn) or young bush (berry) at p. Returns false if the spot is no longer free.
+## Plants a sprout (acorn), young bush (berry) or wild plant (vegetable) at p. Returns false if the spot is no longer free.
 func plant_seed(item: String, p: Vector2) -> bool:
 	if not can_plant_at(p, item):
 		return false
 	_reserve(p)
-	if Data.item(item).plants == "bush":
+	var kind: String = Data.item(item).plants
+	if kind == "bush":
 		_add_bush(p, BushScript.Stage.YOUNG)
+	elif kind == "plant":
+		_add_plant(p, item, 0) # the vegetable itself is the seed
 	else:
 		_add_tree(p).make_sprout()
 	return true

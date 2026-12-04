@@ -8,5 +8,5 @@ display_name = "Wheat"
 icon_index = 10
 stackable = true
 tool_kind = "none"
-plants = ""
+plants = "plant"
 food = "plant"
