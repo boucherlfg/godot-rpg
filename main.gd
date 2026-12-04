@@ -8,10 +8,34 @@ var marker_time := 0.0
 const TREE_SCALE := 2.0
 const TREE_H := 40
 
+const TreeScript := preload("res://tree.gd")
+const LogScript := preload("res://log_drop.gd")
+
+var inventory: Node
+
+
 func _ready() -> void:
 	y_sort_enabled = true # trees and player overlap correctly by depth
+	inventory = preload("res://inventory.gd").new()
+	add_child(inventory)
+	$Player.inventory = inventory
+	var layer := CanvasLayer.new()
+	var hud: Control = preload("res://hud.gd").new()
+	hud.inventory = inventory
+	layer.add_child(hud)
+	add_child(layer)
 	$Player.target_set.connect(_on_target_set)
 	_spawn_trees()
+
+
+func _on_tree_chopped(tree: Node2D) -> void:
+	for i in randi_range(2, 3):
+		var log_item := LogScript.new()
+		log_item.position = tree.position
+		add_child(log_item)
+		var dest := tree.position + Vector2(randf_range(-34, 34), randf_range(10, 32))
+		var tw := log_item.create_tween()
+		tw.tween_property(log_item, "position", dest, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _spawn_trees() -> void:
@@ -40,7 +64,8 @@ func _spawn_trees() -> void:
 			spots.append(p)
 			inner += 1
 	for p in spots:
-		var t := Sprite2D.new()
+		var t := TreeScript.new()
+		t.chopped.connect(_on_tree_chopped)
 		t.texture = tex
 		t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		t.scale = Vector2(TREE_SCALE, TREE_SCALE)

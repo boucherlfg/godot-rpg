@@ -1,6 +1,7 @@
 extends Node2D
-## Sprite-based character with a front and a back sprite. Click (or hold) the
-## left mouse button to walk toward the cursor; a sine-wave sway is the walk animation.
+## Sprite-based character with a front and a back sprite. Left-click (or hold) to walk
+## toward the cursor; a sine-wave sway is the walk animation. Right-click a tree with
+## the axe selected to walk up to it and chop it down.
 
 signal target_set(pos: Vector2)
 
@@ -9,13 +10,26 @@ const FRAME_H := 28
 const SPRITE_SCALE := 3.0
 const SWAY_ANGLE := deg_to_rad(8.0)
 const SWAY_SPEED := 14.0 # radians/sec of the sine phase
+const PLAYER_RADIUS := 8.0
+const REACH := 40.0 # max distance from a trunk to chop it
+const STAND_DIST := 30.0 # where the player stops next to the trunk
+const CHOP_INTERVAL := 0.7
+const CHOP_LEAN := deg_to_rad(18.0)
+const PICKUP_RANGE := 24.0
+const MAGNET_RANGE := 80.0
+const MAGNET_SPEED := 260.0
 
 const FRONT := 0
 const BACK := 1
 
+var inventory: Node
 var target := Vector2.ZERO
 var moving := false
 var phase := 0.0
+
+var attack_target: Node2D = null
+var chop_t := 0.0
+var hit_done := false
 
 var sprite := Sprite2D.new()
 
@@ -33,10 +47,18 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_set_target(get_global_mouse_position())
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_walk_to(get_global_mouse_position())
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_try_attack(get_global_mouse_position())
 	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		_set_target(get_global_mouse_position())
+		_walk_to(get_global_mouse_position())
+
+
+func _walk_to(p: Vector2) -> void:
+	_cancel_attack()
+	_set_target(p)
 
 
 func _set_target(p: Vector2) -> void:
@@ -45,17 +67,88 @@ func _set_target(p: Vector2) -> void:
 	target_set.emit(p)
 
 
+func _try_attack(p: Vector2) -> void:
+	if inventory == null or inventory.selected_item() != "axe":
+		return
+	var tree := _tree_at(p)
+	if tree == null:
+		return
+	attack_target = tree
+	chop_t = 0.0
+	hit_done = false
+	_approach_attack_target()
+
+
+func _approach_attack_target() -> void:
+	var away := position - attack_target.position
+	var dir := away.normalized() if away.length() > 0.001 else Vector2.DOWN
+	_set_target(attack_target.position + dir * STAND_DIST)
+
+
+func _cancel_attack() -> void:
+	attack_target = null
+	chop_t = 0.0
+	hit_done = false
+
+
+func _tree_at(p: Vector2) -> Node2D:
+	var best: Node2D = null
+	for t in get_tree().get_nodes_in_group("trees"):
+		if t.is_stump or not t.contains_point(p):
+			continue
+		if best == null or t.position.y > best.position.y:
+			best = t
+	return best
+
+
 func _push_out_of_trees() -> void:
 	# Trunks are circles; slide around them instead of walking through.
-	var min_dist := 14.0 + 8.0 # tree radius + player radius
 	for t in get_tree().get_nodes_in_group("trees"):
+		var min_dist: float = t.radius + PLAYER_RADIUS
 		var off := position - (t as Node2D).position
 		var d := off.length()
 		if d < min_dist:
 			position = (t as Node2D).position + (off / d if d > 0.001 else Vector2.DOWN) * min_dist
 
 
+func _pick_up_drops(delta: float) -> void:
+	for d in get_tree().get_nodes_in_group("drops"):
+		if not d.can_pick():
+			continue
+		var dist := position.distance_to(d.position)
+		if dist >= MAGNET_RANGE:
+			continue
+		if dist < PICKUP_RANGE:
+			if inventory.add_item(d.item):
+				d.remove_from_group("drops")
+				d.queue_free()
+		else:
+			d.position = d.position.move_toward(position, MAGNET_SPEED * delta) # drift toward player
+
+
+func _chop(delta: float) -> void:
+	var tree_pos := attack_target.position
+	var dir := 1.0 if tree_pos.x >= position.x else -1.0
+	sprite.frame = BACK if tree_pos.y < position.y - 4.0 else FRONT
+	chop_t += delta
+	var k := clampf(chop_t / CHOP_INTERVAL, 0.0, 1.0)
+	sprite.rotation = dir * sin(k * PI) * CHOP_LEAN
+	if not hit_done and k >= 0.5:
+		hit_done = true
+		attack_target.hit()
+		if attack_target.is_stump:
+			_cancel_attack()
+			return
+	if k >= 1.0:
+		chop_t = 0.0
+		hit_done = false
+
+
 func _process(delta: float) -> void:
+	# Keep chopping only while the axe stays selected.
+	if attack_target != null and (attack_target.is_stump or inventory.selected_item() != "axe"):
+		_cancel_attack()
+
 	if moving:
 		var to := target - position
 		var step := SPEED * delta
@@ -66,10 +159,18 @@ func _process(delta: float) -> void:
 			position += to.normalized() * step
 			if absf(to.y) > 1.0:
 				sprite.frame = BACK if to.y < 0.0 else FRONT
-		_push_out_of_trees()
+	_push_out_of_trees()
+	_pick_up_drops(delta)
+
+	if attack_target != null and not moving:
+		if position.distance_to(attack_target.position) <= REACH:
+			_chop(delta)
+			return
+		_approach_attack_target() # got pushed away; walk back
+
+	if moving:
 		phase += delta * SWAY_SPEED
 		sprite.rotation = sin(phase) * SWAY_ANGLE
 	else:
-		# Ease back upright.
 		phase = 0.0
 		sprite.rotation = lerp_angle(sprite.rotation, 0.0, minf(1.0, delta * 15.0))

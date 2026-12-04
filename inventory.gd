@@ -1,0 +1,42 @@
+extends Node
+## 10-slot inventory with a selected slot. Slots are {} (empty) or {"item": String, "count": int}.
+
+signal changed
+
+const SLOT_COUNT := 10
+const STACK_MAX := 99
+const STACKABLE := ["log"]
+
+var slots: Array[Dictionary] = []
+var selected := 0:
+	set(v):
+		selected = posmod(v, SLOT_COUNT)
+		changed.emit()
+
+
+func _init() -> void:
+	slots.resize(SLOT_COUNT)
+	for i in SLOT_COUNT:
+		slots[i] = {}
+	slots[0] = {"item": "axe", "count": 1}
+
+
+func selected_item() -> String:
+	var s := slots[selected]
+	return s.get("item", "")
+
+
+## Returns true if everything was stored.
+func add_item(item: String, count: int = 1) -> bool:
+	if item in STACKABLE:
+		for s in slots:
+			if s.get("item", "") == item and s["count"] < STACK_MAX:
+				s["count"] += count
+				changed.emit()
+				return true
+	for i in SLOT_COUNT:
+		if slots[i].is_empty():
+			slots[i] = {"item": item, "count": count}
+			changed.emit()
+			return true
+	return false
