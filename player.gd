@@ -45,6 +45,16 @@ func _set_target(p: Vector2) -> void:
 	target_set.emit(p)
 
 
+func _push_out_of_trees() -> void:
+	# Trunks are circles; slide around them instead of walking through.
+	var min_dist := 14.0 + 8.0 # tree radius + player radius
+	for t in get_tree().get_nodes_in_group("trees"):
+		var off := position - (t as Node2D).position
+		var d := off.length()
+		if d < min_dist:
+			position = (t as Node2D).position + (off / d if d > 0.001 else Vector2.DOWN) * min_dist
+
+
 func _process(delta: float) -> void:
 	if moving:
 		var to := target - position
@@ -56,6 +66,7 @@ func _process(delta: float) -> void:
 			position += to.normalized() * step
 			if absf(to.y) > 1.0:
 				sprite.frame = BACK if to.y < 0.0 else FRONT
+		_push_out_of_trees()
 		phase += delta * SWAY_SPEED
 		sprite.rotation = sin(phase) * SWAY_ANGLE
 	else:
