@@ -43,7 +43,7 @@ const MAX_BUSHES := 600
 const BUSH_SPAWN_MIN := 60.0 # seconds between new young bushes
 const BUSH_SPAWN_MAX := 120.0
 const BUSH_SPACING := 48.0
-const BUSH_SCALE := 3.0
+const BUSH_SCALE := 2.0 # 32x24 art, same pixel size as the trees
 
 const TreeScript := preload("res://tree.gd")
 const BoulderScript := preload("res://boulder.gd")
@@ -355,7 +355,7 @@ func _add_bush(p: Vector2, stage: int) -> Node2D:
 	bush.setup(stage)
 	bush.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	bush.scale = Vector2(BUSH_SCALE, BUSH_SCALE)
-	bush.offset = Vector2(0, -7) # 16px art, bottom edge on the node origin
+	bush.offset = Vector2(0, -11) # 24px-tall art, bottom edge (1px margin) on the node origin
 	bush.position = p
 	bush.finished.connect(_on_bush_finished)
 	add_child(bush)

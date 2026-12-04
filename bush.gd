@@ -82,7 +82,7 @@ func tooltip_title() -> String:
 
 
 func hover_contains(p: Vector2) -> bool:
-	return Rect2(position + Vector2(-22, -40), Vector2(44, 44)).has_point(p)
+	return Rect2(position + Vector2(-28, -44), Vector2(56, 46)).has_point(p)
 
 
 ## Clickable area in world space (young bushes can't be worked on).
