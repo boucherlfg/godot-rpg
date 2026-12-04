@@ -19,6 +19,7 @@ var radius := 14.0 # trunk collision radius
 var shake := 0.0
 var tree_tex: Texture2D
 var regrow_left := 0.0 # seconds until the spot grows back into a tree
+var next_shed := 0.0 # world clock time of the next leaf/branch/berry shed (managed by main.gd)
 
 
 func _ready() -> void:

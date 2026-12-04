@@ -6,7 +6,6 @@ const SLOT := 56.0
 const GAP := 6.0
 const MARGIN := 12.0
 const ICON_SCALE := 2.0
-const ICONS := {"axe": 0, "log": 1}
 
 var inventory: Node
 var icons: Texture2D = preload("res://assets/items.png")
@@ -63,7 +62,7 @@ func _draw() -> void:
 		var s: Dictionary = inventory.slots[i]
 		if s.is_empty():
 			continue
-		var idx: int = ICONS[s["item"]]
+		var idx: int = inventory.ICONS[s["item"]]
 		var isz := 16.0 * ICON_SCALE
 		var dst := Rect2(r.position + (Vector2(SLOT, SLOT) - Vector2(isz, isz)) / 2.0, Vector2(isz, isz))
 		draw_texture_rect_region(icons, dst, Rect2(idx * 16, 0, 16, 16))

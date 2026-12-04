@@ -13,9 +13,24 @@ const BORDER_STEP := 64.0
 const SPAWN_CLEAR := 140.0
 
 const TreeScript := preload("res://tree.gd")
-const LogScript := preload("res://log_drop.gd")
+const DropScript := preload("res://drop.gd")
+
+# Trees shed leaves, branches or berries within 1 m (= one 64px tile) every 30-60 s.
+const METER := 64.0
+const SHED_RADIUS := 1.0 * METER
+const SHED_MIN := 30.0
+const SHED_MAX := 60.0
+const SHED_ACTIVE_RANGE := 650.0 # only trees about this close to the player shed (keeps the world tidy)
+const SHED_LIFETIME := 45.0 # shed items vanish after this long
+const SHED_DROP_CAP := 150 # max shed items lying around at once
+const SHED_CHECK_EVERY := 0.25
+# [item, weight]
+const SHED_TABLE := [["leaf", 60.0], ["branch", 25.0], ["berry", 15.0]]
 
 var inventory: Node
+var clock := 0.0
+var shed_check_left := 0.0
+var player: Node2D
 var marker_pos := Vector2.ZERO
 var marker_time := 0.0
 
@@ -25,7 +40,7 @@ func _ready() -> void:
 	inventory = preload("res://inventory.gd").new()
 	add_child(inventory)
 
-	var player: Node2D = $Player
+	player = $Player
 	player.position = WORLD_SIZE / 2.0
 	player.inventory = inventory
 	player.world_rect = Rect2(Vector2.ZERO, WORLD_SIZE).grow(-16.0)
@@ -63,12 +78,60 @@ func _on_stump_cleared(tree: Node2D) -> void:
 
 func _drop_logs(at: Vector2, count: int) -> void:
 	for i in count:
-		var log_item := LogScript.new()
+		var log_item := DropScript.new()
+		log_item.item = "log"
 		log_item.position = at
 		add_child(log_item)
 		var dest := at + Vector2(randf_range(-34, 34), randf_range(10, 32))
 		var tw := log_item.create_tween()
 		tw.tween_property(log_item, "position", dest, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _pick_shed_item() -> String:
+	var total := 0.0
+	for e in SHED_TABLE:
+		total += e[1]
+	var r := randf() * total
+	for e in SHED_TABLE:
+		r -= e[1]
+		if r <= 0.0:
+			return e[0]
+	return SHED_TABLE[0][0]
+
+
+func _shed_from(tree: Node2D) -> void:
+	var drop := DropScript.new()
+	drop.item = _pick_shed_item()
+	drop.lifetime = SHED_LIFETIME
+	# Starts up in the canopy and falls to a random spot within SHED_RADIUS of the trunk.
+	drop.position = tree.position + Vector2(randf_range(-18, 18), -52)
+	add_child(drop)
+	var angle := randf() * TAU
+	var dist := sqrt(randf()) * SHED_RADIUS # uniform over the disc
+	var dest := tree.position + Vector2(cos(angle), sin(angle)) * dist
+	var tw := drop.create_tween()
+	tw.tween_property(drop, "position", dest, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+## Called a few times a second: sheds from every standing tree whose timer ran out.
+func _update_shedding() -> void:
+	var active_sq := SHED_ACTIVE_RANGE * SHED_ACTIVE_RANGE
+	var shed_count := 0
+	for d in get_tree().get_nodes_in_group("drops"):
+		if d.lifetime != INF:
+			shed_count += 1
+	for tree in get_tree().get_nodes_in_group("trees"):
+		if clock < tree.next_shed:
+			continue
+		tree.next_shed = clock + randf_range(SHED_MIN, SHED_MAX)
+		if tree.is_stump or tree.cleared:
+			continue
+		if shed_count >= SHED_DROP_CAP:
+			continue
+		if tree.position.distance_squared_to(player.position) > active_sq:
+			continue
+		_shed_from(tree)
+		shed_count += 1
 
 
 func _spawn_trees(spawn: Vector2) -> void:
@@ -119,6 +182,7 @@ func _spawn_trees(spawn: Vector2) -> void:
 		tree.scale = Vector2(TREE_SCALE, TREE_SCALE)
 		tree.offset = Vector2(0, -(TREE_H / 2.0 - 2.0)) # trunk base at the node origin
 		tree.position = p
+		tree.next_shed = randf_range(SHED_MIN, SHED_MAX)
 		tree.add_to_group("trees")
 		add_child(tree)
 
@@ -129,6 +193,11 @@ func _on_target_set(pos: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
+	clock += delta
+	shed_check_left -= delta
+	if shed_check_left <= 0.0:
+		shed_check_left = SHED_CHECK_EVERY
+		_update_shedding()
 	if marker_time > 0.0:
 		marker_time -= delta
 		queue_redraw()
