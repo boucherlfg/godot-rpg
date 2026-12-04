@@ -56,6 +56,8 @@ const WOLF_SCALE := 2.0
 # Bones lying around turn into graves (see drop.gd), which spawn skeletons (see grave.gd).
 const MAX_GRAVES := 60
 const GRAVE_SCALE := 2.0
+const SHRINE_SCALE := 2.0
+const SHRINE_OFFSET := Vector2(0, -130) # from the world centre (where the player starts)
 const SKELETON_SCALE := 2.0
 const BUSH_SCALE := 2.0 # 32x24 art, same pixel size as the trees
 
@@ -66,6 +68,7 @@ const BurrowScript := preload("res://burrow.gd")
 const RabbitScript := preload("res://rabbit.gd")
 const DenScript := preload("res://den.gd")
 const WolfScript := preload("res://wolf.gd")
+const ShrineScript := preload("res://shrine.gd")
 const GraveScript := preload("res://grave.gd")
 const SkeletonScript := preload("res://skeleton.gd")
 const PlantScript := preload("res://plant.gd")
@@ -104,7 +107,8 @@ func _ready() -> void:
 	player.position = WORLD_SIZE / 2.0
 	player.inventory = inventory
 	player.world = self
-	player.spawn_point = WORLD_SIZE / 2.0
+	var shrine := _add_shrine(WORLD_SIZE / 2.0 + SHRINE_OFFSET)
+	player.spawn_point = shrine.respawn_point()
 	player.world_rect = Rect2(Vector2.ZERO, WORLD_SIZE).grow(-16.0)
 	player.target_set.connect(_on_target_set)
 	_add_camera(player)
@@ -117,6 +121,9 @@ func _ready() -> void:
 	health_hud.player = player
 	layer.add_child(health_hud)
 	hud.drop_requested.connect(_on_inventory_drop)
+	var death_menu: Control = preload("res://death_menu.gd").new()
+	death_menu.player = player
+	layer.add_child(death_menu)
 	var tip: Control = preload("res://tooltip.gd").new()
 	tip.world = self
 	tip.hud = hud
@@ -438,6 +445,16 @@ func _spawn_skeleton(grave: Node2D) -> void:
 	skeleton.died.connect(_on_animal_died)
 	add_child(skeleton)
 	grave.skeletons.append(skeleton)
+
+
+func _add_shrine(p: Vector2) -> Node2D:
+	var shrine := ShrineScript.new()
+	shrine.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	shrine.scale = Vector2(SHRINE_SCALE, SHRINE_SCALE)
+	shrine.offset = Vector2(0, -12) # 24px-tall art, bottom edge on the node origin
+	shrine.position = p
+	add_child(shrine)
+	return shrine
 
 
 func _add_den(p: Vector2) -> Node2D:

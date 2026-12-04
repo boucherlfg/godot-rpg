@@ -81,6 +81,9 @@ func _thing_under(p: Vector2) -> Node2D:
 	var grave := _frontmost(p, "graves")
 	if grave != null:
 		return grave
+	var shrine := _frontmost(p, "shrines")
+	if shrine != null:
+		return shrine
 	var rock := _frontmost(p, "boulders")
 	var tree := _frontmost(p, "trees")
 	if rock != null and tree != null:

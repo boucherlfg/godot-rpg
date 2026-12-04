@@ -5,6 +5,7 @@ extends Node2D
 
 signal target_set(pos: Vector2)
 signal health_changed
+signal died # hp ran out: waits for respawn()
 
 const SPEED := 220.0
 const FRAME_H := 28
@@ -35,7 +36,8 @@ var inventory: Node
 var hp := MAX_HP
 var since_hit := 0.0
 var regen_t := 0.0
-var spawn_point := Vector2.ZERO # where the player comes back after dying
+var spawn_point := Vector2.ZERO # where the player comes back after dying (the shrine)
+var dead := false # waiting on the death menu
 var world_rect := Rect2(-1e9, -1e9, 2e9, 2e9) # set by main; keeps the player inside the world
 var holding := false # left button held in the world: keep walking toward the cursor
 var target := Vector2.ZERO
@@ -67,6 +69,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if dead:
+		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			holding = true
@@ -189,22 +193,43 @@ func offers_food(diet: String) -> bool:
 
 ## An animal bit the player: loses a hit point (no knockback). At 0 the player wakes up again at the spawn point with full health.
 func take_hit(from: Vector2, damage := 1, attacker: Node2D = null) -> void:
+	if dead:
+		return
 	for w in get_tree().get_nodes_in_group("wolves"):
 		w.defend(self, attacker) # friendly wolves go after whoever hit the player
 	hp -= damage
 	since_hit = 0.0
 	regen_t = 0.0
 	if hp <= 0:
-		hp = MAX_HP
+		hp = 0
+		dead = true
+		holding = false
 		_cancel_attack()
-		position = spawn_point
 		target = position
 		moving = false
+		remove_from_group("living") # animals leave a dead player alone
+		sprite.modulate = Color(0.5, 0.5, 0.55)
+		sprite.rotation = deg_to_rad(90.0)
 		health_changed.emit()
+		died.emit()
 		return
 	health_changed.emit()
 	sprite.modulate = Color(1.0, 0.45, 0.45)
 	create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.25)
+
+
+## Back at the shrine with full health (the death menu's Respawn button).
+func respawn() -> void:
+	dead = false
+	hp = MAX_HP
+	since_hit = 0.0
+	position = spawn_point
+	target = position
+	moving = false
+	sprite.rotation = 0.0
+	sprite.modulate = Color.WHITE
+	add_to_group("living")
+	health_changed.emit()
 
 
 func _pick_up_drops(delta: float) -> void:
@@ -262,6 +287,8 @@ func _chop(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if dead:
+		return
 	if hp < MAX_HP:
 		since_hit += delta
 		if since_hit >= REGEN_DELAY:

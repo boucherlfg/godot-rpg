@@ -144,7 +144,7 @@ func _process(delta: float) -> void:
 				state = State.IDLE
 				pause_left = randf_range(1.5, 4.0)
 		State.CHASE:
-			if not _alive(target) or target.position.distance_to(home.position) > LEASH:
+			if not _alive(target) or ("dead" in target and target.dead) or target.position.distance_to(home.position) > LEASH:
 				target = null
 				dest = home.position + Vector2(0, 20)
 				state = State.WALK # walks back to the tomb

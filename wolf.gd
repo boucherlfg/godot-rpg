@@ -274,7 +274,7 @@ func _process(delta: float) -> void:
 				state = State.IDLE
 				pause_left = randf_range(1.0, 3.0)
 		State.HUNT, State.FIGHT:
-			if not _alive(target) or (state == State.HUNT and _offers_food(target)):
+			if not _alive(target) or ("dead" in target and target.dead) or (state == State.HUNT and _offers_food(target)):
 				state = State.IDLE
 				search_left = 0.6 # let the meat drop, then go eat it
 			else:
