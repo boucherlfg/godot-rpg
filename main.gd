@@ -11,6 +11,12 @@ const TREE_COUNT := 1500 # scattered over the whole world
 const TREE_SPACING := 56.0 # minimum distance between trees
 const SPAWN_CLEAR := 140.0
 
+# New sprouts appear at random spots every SPROUT_MIN-SPROUT_MAX seconds, up to MAX_TREES tree spots.
+const SPROUT_MIN := 60.0
+const SPROUT_MAX := 120.0
+const MAX_TREES := 2000
+const SPROUT_PLAYER_CLEAR := 80.0 # don't plant right on top of the player
+
 const TreeScript := preload("res://tree.gd")
 const DropScript := preload("res://drop.gd")
 
@@ -29,6 +35,7 @@ const SHED_TABLE := [["leaf", 50.0], ["branch", 20.0], ["berry", 15.0], ["acorn"
 var inventory: Node
 var clock := 0.0
 var shed_check_left := 0.0
+var sprout_left := randf_range(SPROUT_MIN, SPROUT_MAX)
 var player: Node2D
 var marker_pos := Vector2.ZERO
 var marker_time := 0.0
@@ -126,7 +133,7 @@ func _update_shedding() -> void:
 		if clock < tree.next_shed:
 			continue
 		tree.next_shed = clock + randf_range(SHED_MIN, SHED_MAX)
-		if tree.is_stump or tree.cleared:
+		if not tree.is_mature_tree(): # sprouts, young trees and stumps don't shed
 			continue
 		if shed_count >= SHED_DROP_CAP:
 			continue
@@ -163,19 +170,42 @@ func _spawn_trees(spawn: Vector2) -> void:
 			spots.append(p)
 			placed += 1
 
-	var tex: Texture2D = preload("res://assets/tree.png")
 	for p in spots:
-		var tree := TreeScript.new()
-		tree.chopped.connect(_on_tree_chopped)
-		tree.stump_cleared.connect(_on_stump_cleared)
-		tree.texture = tex
-		tree.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tree.scale = Vector2(TREE_SCALE, TREE_SCALE)
-		tree.offset = Vector2(0, -(TREE_H / 2.0 - 2.0)) # trunk base at the node origin
-		tree.position = p
-		tree.next_shed = randf_range(SHED_MIN, SHED_MAX)
-		tree.add_to_group("trees")
-		add_child(tree)
+		_add_tree(p)
+
+
+func _add_tree(p: Vector2) -> Node2D:
+	var tree := TreeScript.new() # starts as a mature tree
+	tree.chopped.connect(_on_tree_chopped)
+	tree.stump_cleared.connect(_on_stump_cleared)
+	tree.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tree.scale = Vector2(TREE_SCALE, TREE_SCALE)
+	tree.offset = Vector2(0, -(TREE_H / 2.0 - 2.0)) # trunk base at the node origin
+	tree.position = p
+	tree.next_shed = clock + randf_range(SHED_MIN, SHED_MAX)
+	tree.add_to_group("trees")
+	add_child(tree)
+	return tree
+
+
+## Plants one sprout at a random free spot, unless the world already holds MAX_TREES tree spots
+## (sprouts, young trees, trees and stumps all count; they are all on their way to being trees).
+func _spawn_sprout() -> void:
+	var trees := get_tree().get_nodes_in_group("trees")
+	if trees.size() >= MAX_TREES:
+		return
+	for attempt in 40:
+		var p := Vector2(randf_range(40, WORLD_SIZE.x - 40), randf_range(90, WORLD_SIZE.y - 20))
+		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR:
+			continue
+		var free := true
+		for t in trees:
+			if t.position.distance_squared_to(p) < TREE_SPACING * TREE_SPACING:
+				free = false
+				break
+		if free:
+			_add_tree(p).make_sprout()
+			return
 
 
 func _on_target_set(pos: Vector2) -> void:
@@ -185,6 +215,10 @@ func _on_target_set(pos: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	sprout_left -= delta
+	if sprout_left <= 0.0:
+		sprout_left = randf_range(SPROUT_MIN, SPROUT_MAX)
+		_spawn_sprout()
 	shed_check_left -= delta
 	if shed_check_left <= 0.0:
 		shed_check_left = SHED_CHECK_EVERY
