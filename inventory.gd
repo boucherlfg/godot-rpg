@@ -27,18 +27,8 @@ func _init() -> void:
 	slots[1] = {"item": "pickaxe", "count": 1}
 
 
-const HINTS := {
-	"axe": "Right-click a tree or stump to chop it",
-	"pickaxe": "Right-click a boulder to mine it",
-}
-
-
 static func display_name(item: String) -> String:
 	return item.capitalize()
-
-
-static func hint_for(item: String) -> String:
-	return HINTS.get(item, "")
 
 
 func selected_item() -> String:

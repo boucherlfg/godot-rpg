@@ -116,12 +116,6 @@ func tooltip_title() -> String:
 	return "Tree"
 
 
-func tooltip_hint() -> String:
-	if stage != Stage.MATURE:
-		return "Still growing"
-	return "Right-click with an axe to chop"
-
-
 ## Whether the mouse is over this spot, for tooltips (unlike contains_point, also true for
 ## sprouts and young trees, which can't be chopped).
 func hover_contains(p: Vector2) -> bool:

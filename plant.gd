@@ -87,12 +87,6 @@ func tooltip_title() -> String:
 	return "Wild " + veg
 
 
-func tooltip_hint() -> String:
-	if is_ripe():
-		return "Ripe - right-click to forage"
-	return "Growing - right-click to pull up"
-
-
 func hover_contains(p: Vector2) -> bool:
 	return contains_point(p)
 

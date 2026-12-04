@@ -33,10 +33,6 @@ func tooltip_title() -> String:
 	return name if count <= 1 else "%s x%d" % [name, count]
 
 
-func tooltip_hint() -> String:
-	return "Walk over it to pick up"
-
-
 func hover_contains(p: Vector2) -> bool:
 	return Rect2(position + Vector2(-16, -22), Vector2(32, 32)).has_point(p)
 

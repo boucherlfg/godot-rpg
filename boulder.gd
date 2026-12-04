@@ -48,10 +48,6 @@ func tooltip_title() -> String:
 	return "Boulder"
 
 
-func tooltip_hint() -> String:
-	return "Right-click with a pickaxe to mine"
-
-
 func hover_contains(p: Vector2) -> bool:
 	return contains_point(p)
 

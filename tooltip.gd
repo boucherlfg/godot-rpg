@@ -1,17 +1,15 @@
 extends Control
-## A tooltip that follows the mouse: names the inventory slot or the thing in the world under it.
+## A tooltip that follows the mouse: just the name of the inventory item or the thing in the world under it.
 
 const QUERY_EVERY := 0.05 # seconds between lookups (the world has ~2000 objects)
 const PREFILTER := Vector2(90, 110) # only test objects within this distance of the mouse
-const TITLE_SIZE := 16
-const HINT_SIZE := 12
+const FONT_SIZE := 16
 
 var world: Node2D # main: used to convert the mouse to world coordinates
 var hud: Control
 var inventory: Node
 
 var title := ""
-var hint := ""
 var mouse := Vector2.ZERO
 var query_left := 0.0
 
@@ -35,36 +33,29 @@ func _process(delta: float) -> void:
 		_query()
 	if title != "":
 		queue_redraw()
-	elif has_meta("was_visible"):
-		remove_meta("was_visible")
-		queue_redraw()
 
 
 func _query() -> void:
 	var old_title := title
-	title = ""
-	hint = ""
+	title = _lookup()
+	if title == "" and old_title != "":
+		queue_redraw() # clear the last frame of the tooltip
+
+
+func _lookup() -> String:
 	if hud.drag_from >= 0: # no tooltip while dragging a stack
-		if old_title != "":
-			queue_redraw()
-		return
+		return ""
 	var slot: int = hud.slot_at(mouse)
 	if slot >= 0:
 		var s: Dictionary = inventory.slots[slot]
-		if not s.is_empty():
-			title = inventory.display_name(s["item"])
-			if s["count"] > 1:
-				title += " x%d" % s["count"]
-			hint = inventory.hint_for(s["item"])
-	elif not hud.contains(mouse):
-		var thing := _thing_under(world.get_global_mouse_position())
-		if thing != null:
-			title = thing.tooltip_title()
-			hint = thing.tooltip_hint()
-	if title != "":
-		set_meta("was_visible", true)
-	elif old_title != "":
-		queue_redraw()
+		if s.is_empty():
+			return ""
+		var text: String = inventory.display_name(s["item"])
+		return text + " x%d" % s["count"] if s["count"] > 1 else text
+	if hud.contains(mouse):
+		return ""
+	var thing := _thing_under(world.get_global_mouse_position())
+	return thing.tooltip_title() if thing != null else ""
 
 
 ## What is under a world point. Items on the ground win, then plants, then boulders and trees
@@ -100,17 +91,13 @@ func _draw() -> void:
 	if title == "":
 		return
 	var font := ThemeDB.fallback_font
-	var tsz := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_SIZE)
-	var hsz := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_SIZE) if hint != "" else Vector2.ZERO
-	var w := maxf(tsz.x, hsz.x) + 16.0
-	var h := tsz.y + (hsz.y + 3.0 if hint != "" else 0.0) + 12.0
+	var tsz := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE)
+	var box := Vector2(tsz.x + 16.0, tsz.y + 10.0)
 	var pos := mouse + Vector2(16, 20)
-	pos.x = minf(pos.x, size.x - w - 4.0)
-	if pos.y + h > size.y - 4.0:
-		pos.y = mouse.y - h - 10.0 # flip above the cursor near the bottom edge
-	draw_rect(Rect2(pos, Vector2(w, h)), Color(0.07, 0.07, 0.1, 0.92))
-	draw_rect(Rect2(pos, Vector2(w, h)), Color(0.75, 0.75, 0.8, 0.7), false, 1.5)
-	draw_string(font, pos + Vector2(8, 6 + font.get_ascent(TITLE_SIZE)), title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_SIZE, Color.WHITE)
-	if hint != "":
-		draw_string(font, pos + Vector2(8, 6 + tsz.y + 3.0 + font.get_ascent(HINT_SIZE)), hint,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_SIZE, Color(0.8, 0.82, 0.88))
+	pos.x = minf(pos.x, size.x - box.x - 4.0)
+	if pos.y + box.y > size.y - 4.0:
+		pos.y = mouse.y - box.y - 10.0 # flip above the cursor near the bottom edge
+	draw_rect(Rect2(pos, box), Color(0.07, 0.07, 0.1, 0.92))
+	draw_rect(Rect2(pos, box), Color(0.75, 0.75, 0.8, 0.7), false, 1.5)
+	draw_string(font, pos + Vector2(8, 5 + font.get_ascent(FONT_SIZE)), title,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color.WHITE)
