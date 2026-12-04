@@ -2,7 +2,8 @@ extends Sprite2D
 ## A rabbit that lives at a burrow. It wanders around the burrow. Every HUNGER_MIN-HUNGER_MAX
 ## seconds it gets hungry: it goes for the nearest edible item lying around (berries, vegetables);
 ## if there are none it attacks a ripe wild plant or a berry bush until food drops, then eats that.
-## Any living thing (group "living") that is not a rabbit and gets too close scares it into running away.
+## Any living thing (group "living") that is not a rabbit and gets too close scares it: it runs
+## back to its burrow and disappears (the burrow sends out a new rabbit later).
 
 enum State { IDLE, WALK, FOOD, EAT, ATTACK, FLEE }
 
@@ -16,14 +17,12 @@ const REACH := 20.0
 const EAT_TIME := 1.2
 const ATTACK_INTERVAL := 0.7
 const FLEE_SPEED := 175.0
-const SCARE_RANGE := 110.0 # a living non-rabbit this close makes it bolt
-const SAFE_RANGE := 190.0 # it keeps running until nothing is closer than this
+const SCARE_RANGE := 110.0 # a living non-rabbit this close sends it back to its burrow
 const HUNGER_MIN := 30.0
 const HUNGER_MAX := 60.0
 const BASE_Y := -7.0 # sprite offset when on the ground
 
 var home: Node2D
-var world_rect := Rect2(-1e9, -1e9, 2e9, 2e9) # set by main
 var state := State.IDLE
 var dest := Vector2.ZERO
 var target: Node2D = null
@@ -78,18 +77,13 @@ func _find_food() -> Node2D:
 	return best
 
 
-## Direction to run from every living non-rabbit within `range` (zero if none are that close).
-func _flee_vector(range: float) -> Vector2:
-	var away := Vector2.ZERO
+## Whether a living non-rabbit is within `range`.
+func _threatened(range: float) -> bool:
 	var sq := range * range
 	for n in get_tree().get_nodes_in_group("living"):
-		if n.is_in_group("rabbits"):
-			continue # its own kind doesn't scare it
-		var off := position - (n as Node2D).position
-		var d2 := off.length_squared()
-		if d2 < sq:
-			away += off.normalized() / maxf(sqrt(d2), 1.0) if d2 > 0.01 else Vector2.RIGHT
-	return away
+		if not n.is_in_group("rabbits") and position.distance_squared_to((n as Node2D).position) < sq:
+			return true
+	return false
 
 
 func _is_item(n: Node) -> bool:
@@ -110,7 +104,7 @@ func _step_to(p: Vector2, speed: float, delta: float) -> bool:
 
 func _process(delta: float) -> void:
 	var hopping := false
-	if state != State.FLEE and _flee_vector(SCARE_RANGE) != Vector2.ZERO:
+	if state != State.FLEE and _threatened(SCARE_RANGE):
 		state = State.FLEE
 		target = null
 	if state != State.EAT and state != State.ATTACK:
@@ -136,17 +130,11 @@ func _process(delta: float) -> void:
 					state = State.IDLE
 					pause_left = randf_range(1.0, 4.0)
 		State.FLEE:
-			var away := _flee_vector(SAFE_RANGE)
-			if away == Vector2.ZERO:
-				state = State.IDLE
-				pause_left = randf_range(1.0, 2.5)
-				search_left = 0.5
-			else:
-				hopping = true
-				var step := away.normalized() * FLEE_SPEED * delta
-				flip_h = step.x < 0.0
-				position = (position + step).clamp(world_rect.position, world_rect.end)
-				phase += delta * FLEE_SPEED * 0.14
+			hopping = true
+			if _step_to(home.position, FLEE_SPEED, delta): # made it to the burrow: it vanishes inside
+				remove_from_group("rabbits")
+				remove_from_group("living")
+				queue_free()
 		State.FOOD:
 			if not is_instance_valid(target) or target.is_queued_for_deletion() or (not _is_item(target) and target.cleared):
 				state = State.IDLE

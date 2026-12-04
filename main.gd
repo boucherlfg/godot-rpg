@@ -374,7 +374,6 @@ func _add_burrow(p: Vector2) -> Node2D:
 func _spawn_rabbit(burrow: Node2D) -> void:
 	var rabbit := RabbitScript.new()
 	rabbit.home = burrow
-	rabbit.world_rect = Rect2(Vector2.ZERO, WORLD_SIZE).grow(-16.0)
 	rabbit.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	rabbit.scale = Vector2(RABBIT_SCALE, RABBIT_SCALE)
 	rabbit.offset = Vector2(0, -7) # 16px-tall art, feet on the node origin
