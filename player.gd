@@ -172,6 +172,8 @@ func _pick_up_drops(delta: float) -> void:
 			continue
 		if dist >= MAGNET_RANGE:
 			continue
+		if not inventory.can_add(d.item): # bag is full: leave the item exactly where it is
+			continue
 		if dist < PICKUP_RANGE:
 			d.count = inventory.add_stack(d.item, d.count) # leftovers stay on the ground if the bag is full
 			if d.count <= 0:

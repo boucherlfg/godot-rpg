@@ -36,6 +36,18 @@ func selected_item() -> String:
 	return s.get("item", "")
 
 
+## Whether at least one of `item` would fit (room in a stack, or a free slot).
+func can_add(item: String) -> bool:
+	if item in STACKABLE:
+		for s in slots:
+			if s.get("item", "") == item and s["count"] < STACK_MAX:
+				return true
+	for s in slots:
+		if s.is_empty():
+			return true
+	return false
+
+
 ## Stores as many as fit (stacks of STACK_MAX for stackable items) and returns how many are left over.
 func add_stack(item: String, count: int = 1) -> int:
 	var left := count
