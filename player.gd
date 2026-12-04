@@ -95,7 +95,7 @@ func _cancel_attack() -> void:
 func _tree_at(p: Vector2) -> Node2D:
 	var best: Node2D = null
 	for t in get_tree().get_nodes_in_group("trees"):
-		if t.is_stump or not t.contains_point(p):
+		if not t.contains_point(p): # also false for cleared stumps
 			continue
 		if best == null or t.position.y > best.position.y:
 			best = t
@@ -105,6 +105,8 @@ func _tree_at(p: Vector2) -> Node2D:
 func _push_out_of_trees() -> void:
 	# Trunks are circles; slide around them instead of walking through.
 	for t in get_tree().get_nodes_in_group("trees"):
+		if t.cleared:
+			continue
 		var min_dist: float = t.radius + PLAYER_RADIUS
 		var off := position - (t as Node2D).position
 		var d := off.length()
@@ -136,8 +138,7 @@ func _chop(delta: float) -> void:
 	sprite.rotation = dir * sin(k * PI) * CHOP_LEAN
 	if not hit_done and k >= 0.5:
 		hit_done = true
-		attack_target.hit()
-		if attack_target.is_stump:
+		if attack_target.hit(): # felled a tree or cleared a stump: done
 			_cancel_attack()
 			return
 	if k >= 1.0:
@@ -154,7 +155,7 @@ func _process(delta: float) -> void:
 			holding = false
 
 	# Keep chopping only while the axe stays selected.
-	if attack_target != null and (attack_target.is_stump or inventory.selected_item() != "axe"):
+	if attack_target != null and (attack_target.cleared or inventory.selected_item() != "axe"):
 		_cancel_attack()
 
 	if moving:

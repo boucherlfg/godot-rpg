@@ -54,11 +54,19 @@ func _add_camera(player: Node2D) -> void:
 
 
 func _on_tree_chopped(tree: Node2D) -> void:
-	for i in randi_range(2, 3):
+	_drop_logs(tree.position, randi_range(2, 3))
+
+
+func _on_stump_cleared(tree: Node2D) -> void:
+	_drop_logs(tree.position, randi_range(1, 2))
+
+
+func _drop_logs(at: Vector2, count: int) -> void:
+	for i in count:
 		var log_item := LogScript.new()
-		log_item.position = tree.position
+		log_item.position = at
 		add_child(log_item)
-		var dest := tree.position + Vector2(randf_range(-34, 34), randf_range(10, 32))
+		var dest := at + Vector2(randf_range(-34, 34), randf_range(10, 32))
 		var tw := log_item.create_tween()
 		tw.tween_property(log_item, "position", dest, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -105,6 +113,7 @@ func _spawn_trees(spawn: Vector2) -> void:
 	for p in spots:
 		var tree := TreeScript.new()
 		tree.chopped.connect(_on_tree_chopped)
+		tree.stump_cleared.connect(_on_stump_cleared)
 		tree.texture = tex
 		tree.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		tree.scale = Vector2(TREE_SCALE, TREE_SCALE)
