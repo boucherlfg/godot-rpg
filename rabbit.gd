@@ -32,7 +32,8 @@ var home: Node2D
 const DIET := "plant"
 var diet := DIET # what feeds it (ItemData.food)
 var friend: Node2D = null # the one who fed it
-var follow_off := Vector2.from_angle(randf() * TAU) * randf_range(FOLLOW_STOP * 0.7, FOLLOW_STOP * 2.2) # where it stands around its friend
+var follow_off := _roll_follow_off() # where it stands around its friend (re-rolled each time it gets there)
+var follow_pause := 0.0
 var friendly_left := 0.0 # seconds it stays friendly (follows `friend`)
 var hp: int = DATA.hit_points
 var cleared := false # dead
@@ -145,6 +146,10 @@ func _is_item(n: Node) -> bool:
 	return n.is_in_group("drops")
 
 
+func _roll_follow_off() -> Vector2:
+	return Vector2.from_angle(randf() * TAU) * randf_range(FOLLOW_STOP * 0.7, FOLLOW_STOP * 2.2)
+
+
 func _step_to(p: Vector2, speed: float, delta: float) -> bool:
 	var to := p - position
 	if to.x != 0.0:
@@ -204,6 +209,11 @@ func _process(delta: float) -> void:
 			if d > 8.0:
 				hopping = true
 				_step_to(spot, RUN_SPEED if d > 220.0 else WALK_SPEED * 2.2, delta)
+			else: # it got there: after a short rest, picks another spot around its friend
+				follow_pause -= delta
+				if follow_pause <= 0.0:
+					follow_off = _roll_follow_off()
+					follow_pause = randf_range(0.4, 2.0)
 		State.FOOD:
 			if not is_instance_valid(target) or target.is_queued_for_deletion() or (not _is_item(target) and target.cleared):
 				state = State.IDLE
