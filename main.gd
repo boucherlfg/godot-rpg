@@ -129,6 +129,7 @@ func _ready() -> void:
 	tip.hud = hud
 	tip.inventory = inventory
 	layer.add_child(tip) # after the hud, so it draws on top
+	layer.add_child(preload("res://start_menu.gd").new()) # on top of everything: the world waits for Spawn
 	add_child(layer)
 
 	_spawn_trees(player.position)
