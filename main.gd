@@ -82,7 +82,7 @@ const HOUSE_SCALE := 3.0
 const MOVE_IN_MIN := 90.0 # seconds between newcomers (while there is room in the homes)
 const MOVE_IN_MAX := 150.0
 const MOVE_IN_SCALE := {"villager": 1.0, "goblin": 0.3} # goblins reproduce faster...
-const HOME_ROOM := {"villager": 2, "goblin": 4} # ...and fit more in a tent
+const HOME_ROOM := {"villager": 4, "goblin": 4} # people per finished home
 
 const TreeScript := preload("res://tree.gd")
 const BoulderScript := preload("res://boulder.gd")
@@ -810,7 +810,7 @@ func _built_homes(village: int) -> Array[Node2D]:
 	return out
 
 
-## A newcomer settles at a home of the village, if the homes have room (2 villagers or 4 goblins each).
+## A newcomer settles at a home of the village, if the homes have room (4 each).
 func _move_in(at: Vector2, village: int) -> void:
 	var species: String = village_species[village]
 	var count := get_tree().get_nodes_in_group("v%d" % village).size()
