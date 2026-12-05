@@ -1,45 +1,33 @@
 extends Control
-## The crafting window, shown above the inventory bar: 3 input slots, a Craft button, 3 output slots.
-## A hammer button left of the bar (or the C key) opens and closes it. Drag stacks from the bag into the inputs,
-## press Craft, then drag the results from the outputs back to the bag (clicking a slot sends its stack there too).
+## The crafting list: a column of everything the bag has the ingredients for (like Terraria), above the hammer button.
+## Hover a result to see what it needs; click it to craft. The hammer button (or the C key) shows and hides the list.
 
 const SLOT := 56.0
 const GAP := 6.0
-const PAD := 14.0
-const TITLE_H := 22.0
-const MID := 124.0 # width of the gap between inputs and outputs, holding the Craft button
-const STATUS_H := 22.0
+const PAD := 8.0
+const MAX_ROWS := 6 # more recipes than this scroll with the mouse wheel
 const ICON_SCALE := 2.0
-const DRAG_START := 6.0
 const BUTTON_SIZE := Vector2(84, 56)
+const EMPTY_SIZE := Vector2(150, 40)
+const TIP_W := 200.0
 const Inv := preload("res://inventory.gd")
+const Data := preload("res://data/data.gd")
 
 var crafting: Node
 var inventory: Node
-var hud: Control # the inventory bar: where stacks are dragged to and from
+var hud: Control # the inventory bar: the list sits above the hammer button beside it
 
 var icons: Texture2D = preload("res://assets/items.png")
-var craft_button: Button
 var toggle_button: Button
-var press_code := -1 # slot the left button went down on
-var press_pos := Vector2.ZERO
-var drag_from := -1 # slot being dragged, or -1. Codes: 0-2 inputs, 3-5 outputs.
+var ids: Array[String] = [] # craftable recipes
+var scroll := 0 # first recipe shown
+var hover := -1 # row under the mouse, or -1
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var n: int = crafting.SLOTS
-	size = Vector2(PAD * 2 + 2 * (n * SLOT + (n - 1) * GAP) + MID, PAD * 2 + TITLE_H + SLOT + STATUS_H)
 	visible = false
-
-	craft_button = Button.new()
-	craft_button.text = "Craft"
-	craft_button.focus_mode = Control.FOCUS_NONE
-	craft_button.add_theme_font_size_override("font_size", 22)
-	craft_button.position = Vector2(PAD + n * SLOT + (n - 1) * GAP + 12.0, PAD + TITLE_H + 8.0)
-	craft_button.size = Vector2(MID - 24.0, SLOT - 16.0)
-	craft_button.pressed.connect(func(): crafting.craft())
-	add_child(craft_button)
+	mouse_exited.connect(func(): _set_hover(-1))
 
 	toggle_button = Button.new()
 	toggle_button.icon = preload("res://assets/hammer.png")
@@ -48,35 +36,14 @@ func _ready() -> void:
 	toggle_button.pressed.connect(toggle)
 	get_parent().add_child.call_deferred(toggle_button) # the parent is still setting up its children
 
-	crafting.changed.connect(_refresh)
 	inventory.changed.connect(_refresh)
-	get_viewport().size_changed.connect(_reposition)
-	_reposition()
+	get_viewport().size_changed.connect(_refresh)
 	_refresh()
 
 
-func _reposition() -> void:
-	var vs := get_viewport_rect().size
-	position = Vector2((vs.x - size.x) / 2.0, hud.position.y - size.y - 10.0)
-	toggle_button.position = Vector2(maxf(4.0, hud.position.x - BUTTON_SIZE.x - 10.0), hud.position.y)
-
-
 func toggle() -> void:
-	if visible:
-		_close()
-	else:
-		visible = true
-		_refresh()
-
-
-## Closing sends whatever is in the slots back to the bag (what doesn't fit stays in its slot).
-func _close() -> void:
-	drag_from = -1
-	press_code = -1
-	for code in range(crafting.SLOTS * 2):
-		if not _slot(code).is_empty():
-			_quick_move(code)
-	visible = false
+	visible = not visible
+	_refresh()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -84,172 +51,123 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle()
 
 
-func _arr(code: int) -> Array:
-	return crafting.inputs if code < crafting.SLOTS else crafting.outputs
+func _rows() -> int:
+	return mini(ids.size() - scroll, MAX_ROWS)
 
 
-func _idx(code: int) -> int:
-	return code % crafting.SLOTS
+## Recompute the list, resize the window and put it above the hammer button.
+func _refresh() -> void:
+	ids = crafting.craftable()
+	scroll = clampi(scroll, 0, maxi(0, ids.size() - MAX_ROWS))
+	if ids.is_empty():
+		size = EMPTY_SIZE
+	else:
+		var n := _rows()
+		size = Vector2(SLOT + PAD * 2.0, PAD * 2.0 + n * SLOT + (n - 1) * GAP)
+	var bx := maxf(4.0, hud.position.x - BUTTON_SIZE.x - 10.0)
+	toggle_button.position = Vector2(bx, hud.position.y)
+	position = Vector2(bx + (BUTTON_SIZE.x - SLOT - PAD * 2.0) / 2.0 if not ids.is_empty() else bx, hud.position.y - size.y - 10.0)
+	_set_hover(_row_at_local(get_local_mouse_position()) if visible else -1)
+	queue_redraw()
 
 
-func _slot(code: int) -> Dictionary:
-	return _arr(code)[_idx(code)]
+func _row_rect(row: int) -> Rect2:
+	return Rect2(PAD, PAD + row * (SLOT + GAP), SLOT, SLOT)
 
 
-func _slot_rect(code: int) -> Rect2:
-	var n: int = crafting.SLOTS
-	var col := _idx(code)
-	var x := PAD + col * (SLOT + GAP)
-	if code >= n:
-		x += n * SLOT + (n - 1) * GAP + MID
-	return Rect2(x, PAD + TITLE_H, SLOT, SLOT)
-
-
-func _code_at_local(p: Vector2) -> int:
-	for code in range(crafting.SLOTS * 2):
-		if _slot_rect(code).has_point(p):
-			return code
+func _row_at_local(p: Vector2) -> int:
+	if ids.is_empty():
+		return -1
+	for row in _rows():
+		if _row_rect(row).has_point(p):
+			return row
 	return -1
 
 
-## Slot code under a screen position, or -1.
-func slot_at(screen_pos: Vector2) -> int:
-	return _code_at_local(screen_pos - position) if visible else -1
+func _set_hover(row: int) -> void:
+	if row != hover:
+		hover = row
+		queue_redraw()
 
 
-## Whether a screen position is over the window or the open/close button.
+## Whether a screen position is over the list or the hammer button.
 func contains(screen_pos: Vector2) -> bool:
 	if toggle_button != null and Rect2(toggle_button.position, toggle_button.size).has_point(screen_pos):
 		return true
 	return visible and Rect2(position, size).has_point(screen_pos)
 
 
-## Name of the item in the slot under a screen position ("" if none), for the tooltip.
-func item_name_at(screen_pos: Vector2) -> String:
-	var code := slot_at(screen_pos)
-	if code < 0 or _slot(code).is_empty():
-		return ""
-	return Inv.display_name(_slot(code)["item"])
-
-
-## The inventory bar released a drag over the window: slot `inv_slot` goes into the input slot under the cursor.
-func drop_from_inventory(inv_slot: int, screen_pos: Vector2) -> void:
-	var code := slot_at(screen_pos)
-	if code < 0 or code >= crafting.SLOTS:
-		return
-	if crafting.transfer(inventory.slots, inv_slot, crafting.inputs, code, false, false):
-		inventory.changed.emit()
-		crafting.changed.emit()
-
-
-func _refresh() -> void:
-	craft_button.disabled = not crafting.can_craft()
-	queue_redraw()
-
-
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			var code := _code_at_local(event.position)
-			if code >= 0:
-				press_code = code
-				press_pos = event.position
-		else:
-			if drag_from >= 0:
-				_finish_drag(position + event.position)
-			elif press_code >= 0 and press_code == _code_at_local(event.position) and not _slot(press_code).is_empty():
-				_quick_move(press_code) # a plain click sends the stack to the bag
-			press_code = -1
-			drag_from = -1
-			queue_redraw()
-		accept_event()
-	elif event is InputEventMouseMotion and press_code >= 0:
-		if drag_from < 0 and event.position.distance_to(press_pos) > DRAG_START and not _slot(press_code).is_empty():
-			drag_from = press_code
-		if drag_from >= 0:
-			queue_redraw()
-		accept_event()
-
-
-## Sends the stack in a slot to the bag; whatever doesn't fit stays where it was.
-func _quick_move(code: int) -> void:
-	var arr := _arr(code)
-	var i := _idx(code)
-	var s: Dictionary = arr[i]
-	var left: int = inventory.add_stack(s["item"], s["count"])
-	if left <= 0:
-		arr[i] = {}
-	else:
-		s["count"] = left
-	crafting.changed.emit()
-
-
-## Released a drag: onto a bag slot, onto another slot of this window, or nowhere (it stays put).
-func _finish_drag(screen_pos: Vector2) -> void:
-	var from_output: bool = drag_from >= crafting.SLOTS
-	var inv_target: int = hud.slot_at(screen_pos)
-	if inv_target >= 0:
-		if crafting.transfer(_arr(drag_from), _idx(drag_from), inventory.slots, inv_target, from_output, false):
-			inventory.changed.emit()
-			crafting.changed.emit()
-		return
-	var target := slot_at(screen_pos)
-	if target >= 0 and target != drag_from:
-		if crafting.transfer(_arr(drag_from), _idx(drag_from), _arr(target), _idx(target), from_output, target >= crafting.SLOTS):
-			crafting.changed.emit()
-
-
-func _status() -> String:
-	var r: Resource = crafting.matching_recipe()
-	if r != null:
-		if not crafting.has_room_for(r):
-			return "The output slots are full"
-		var parts: PackedStringArray = []
-		for item in r.results:
-			parts.append(Inv.display_name(item) + (" x%d" % r.results[item] if r.results[item] > 1 else ""))
-		return "Makes: " + ", ".join(parts)
-	if crafting.input_totals().is_empty():
-		return "Drag items from your bag into the slots"
-	return "These don't make anything"
+	if event is InputEventMouseMotion:
+		_set_hover(_row_at_local(event.position))
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			var row := _row_at_local(event.position)
+			if row >= 0:
+				crafting.craft(ids[scroll + row]) # the inventory's changed signal refreshes the list
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			scroll = maxi(0, scroll - 1)
+			_refresh()
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			scroll = mini(maxi(0, ids.size() - MAX_ROWS), scroll + 1)
+			_refresh()
+	accept_event()
 
 
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.08, 0.12, 0.92))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.75, 0.75, 0.8, 0.6), false, 2.0)
-	draw_string(font, Vector2(PAD, PAD + 14.0), "Crafting", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f0e6b8"))
-	for code in range(crafting.SLOTS * 2):
-		var r := _slot_rect(code)
-		draw_rect(r, Color(0.16, 0.16, 0.22, 0.9) if code >= crafting.SLOTS else Color(0.05, 0.05, 0.08, 0.9))
-		draw_rect(r, Color(0.75, 0.75, 0.8, 0.6), false, 1.5)
-		var s := _slot(code)
-		if s.is_empty():
-			continue
-		var fade := Color(1, 1, 1, 0.3 if code == drag_from else 1.0)
-		_draw_stack(font, r.position + Vector2(SLOT, SLOT) / 2.0, 1.0, s, fade, r)
-	draw_string(font, Vector2(PAD, size.y - 8.0), _status(), HORIZONTAL_ALIGNMENT_LEFT, size.x - PAD * 2.0, 14, Color(1, 1, 1, 0.8))
-	if drag_from >= 0:
-		_draw_drag(font)
-
-
-## Icon of a stack centred on `center`, with its count in the corner of `r`.
-func _draw_stack(font: Font, center: Vector2, scale: float, s: Dictionary, tint: Color, r: Rect2) -> void:
-	var isz := 16.0 * ICON_SCALE * scale
-	var idx: int = Inv.icon_index(s["item"])
-	draw_texture_rect_region(icons, Rect2(center - Vector2(isz, isz) / 2.0, Vector2(isz, isz)), Rect2(idx * 16, 0, 16, 16), tint)
-	if s["count"] > 1:
-		draw_string(font, r.position + Vector2(0, SLOT - 5), str(s["count"]), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 5, 14, Color(1, 1, 1, tint.a))
-
-
-## The stack being dragged follows the cursor; the slot it would land in is highlighted.
-func _draw_drag(font: Font) -> void:
-	var mouse := get_local_mouse_position()
-	var inv_target: int = hud.slot_at(mouse + position)
-	if inv_target < 0:
-		var target := _code_at_local(mouse)
-		if target >= 0 and target < crafting.SLOTS: # only input slots take things
-			draw_rect(_slot_rect(target), Color(1, 1, 1, 0.9), false, 2.5)
-	var s := _slot(drag_from)
-	if s.is_empty():
+	if ids.is_empty():
+		draw_string(font, Vector2(0, size.y / 2.0 + 5.0), "Nothing to craft", HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color(1, 1, 1, 0.7))
 		return
-	_draw_stack(font, mouse, 1.15, s, Color(1, 1, 1, 0.9), Rect2(mouse - Vector2(SLOT, SLOT) / 2.0, Vector2(SLOT, SLOT)))
+	for row in _rows():
+		var r := _row_rect(row)
+		var res: Dictionary = _results_of(ids[scroll + row])
+		draw_rect(r, Color(0.2, 0.2, 0.28, 0.95) if row == hover else Color(0.05, 0.05, 0.08, 0.9))
+		draw_rect(r, Color("ffd54f") if row == hover else Color(0.75, 0.75, 0.8, 0.6), false, 2.0 if row == hover else 1.5)
+		var item: String = res.keys()[0]
+		_draw_icon(item, r.position + Vector2(SLOT, SLOT) / 2.0, ICON_SCALE)
+		if res[item] > 1:
+			draw_string(font, r.position + Vector2(0, SLOT - 5), str(res[item]), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 5, 14, Color.WHITE)
+	if scroll > 0:
+		draw_string(font, Vector2(0, 11), "^", HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color(1, 1, 1, 0.8))
+	if scroll + MAX_ROWS < ids.size():
+		draw_string(font, Vector2(0, size.y - 1), "v", HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color(1, 1, 1, 0.8))
+	if hover >= 0:
+		_draw_requirements(font, ids[scroll + hover], _row_rect(hover))
+
+
+func _results_of(id: String) -> Dictionary:
+	return Data.recipe(id).results
+
+
+func _draw_icon(item: String, center: Vector2, scale: float) -> void:
+	var isz := 16.0 * scale
+	var idx: int = Inv.icon_index(item)
+	draw_texture_rect_region(icons, Rect2(center - Vector2(isz, isz) / 2.0, Vector2(isz, isz)), Rect2(idx * 16, 0, 16, 16))
+
+
+## The hover box beside a result: its name and the ingredients it uses up.
+func _draw_requirements(font: Font, id: String, row_rect: Rect2) -> void:
+	var recipe: Resource = Data.recipe(id)
+	var res: Dictionary = recipe.results
+	var h: float = 14.0 + 22.0 + 20.0 + recipe.ingredients.size() * 24.0
+	var x := size.x + 8.0
+	var y := row_rect.position.y
+	var below: float = get_viewport_rect().size.y - position.y - (y + h) # keep it on screen
+	if below < 4.0:
+		y += below - 4.0
+	draw_rect(Rect2(x, y, TIP_W, h), Color(0.08, 0.08, 0.12, 0.95))
+	draw_rect(Rect2(x, y, TIP_W, h), Color(0.75, 0.75, 0.8, 0.6), false, 1.5)
+	var names: PackedStringArray = []
+	for item in res:
+		names.append(Inv.display_name(item) + (" x%d" % res[item] if res[item] > 1 else ""))
+	draw_string(font, Vector2(x + 10, y + 24), ", ".join(names), HORIZONTAL_ALIGNMENT_LEFT, TIP_W - 20, 17, Color("f0e6b8"))
+	draw_string(font, Vector2(x + 10, y + 44), "Requires:", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.65))
+	var line := 0
+	for item in recipe.ingredients:
+		var cy := y + 66.0 + line * 24.0
+		_draw_icon(item, Vector2(x + 22, cy - 5), 1.25)
+		draw_string(font, Vector2(x + 38, cy), "%s x%d" % [Inv.display_name(item), recipe.ingredients[item]], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+		line += 1

@@ -1,88 +1,62 @@
 extends Node
-## The crafting table's state: 3 input slots and 3 output slots (same {} / {"item","count"} slots as the inventory).
-## Inputs are filled by the player; craft() turns a matching recipe's ingredients into results in the outputs.
+## Crafting straight from the bag: a recipe is available when the inventory holds all its ingredients,
+## and crafting uses them up and puts the results back in the inventory.
 
-signal changed
-
-const SLOTS := 3
 const Data := preload("res://data/data.gd")
 const Inv := preload("res://inventory.gd")
 
-var inputs: Array[Dictionary] = []
-var outputs: Array[Dictionary] = []
+var inventory: Node
 
 
-func _init() -> void:
-	inputs.resize(SLOTS)
-	outputs.resize(SLOTS)
-	for i in SLOTS:
-		inputs[i] = {}
-		outputs[i] = {}
-
-
-## Item id -> total count over all input slots.
-func input_totals() -> Dictionary:
-	var totals := {}
-	for s in inputs:
-		if not s.is_empty():
-			totals[s["item"]] = totals.get(s["item"], 0) + s["count"]
-	return totals
-
-
-## The recipe the inputs currently satisfy (exactly its kinds of items, enough of each), or null.
-func matching_recipe() -> Resource:
-	var totals := input_totals()
-	if totals.is_empty():
-		return null
+## Ids of the recipes the inventory has the ingredients for, in Data.RECIPES order.
+func craftable() -> Array[String]:
+	var ids: Array[String] = []
 	for id in Data.RECIPES:
-		var r: Resource = Data.recipe(id)
-		if r.ingredients.size() != totals.size():
-			continue
-		var ok := true
-		for item in r.ingredients:
-			if totals.get(item, 0) < r.ingredients[item]:
-				ok = false
-				break
-		if ok:
-			return r
-	return null
+		if has_ingredients(Data.recipe(id)):
+			ids.append(id)
+	return ids
 
 
-## Whether the recipe's results fit in the output slots as they are now.
-func has_room_for(r: Resource) -> bool:
-	var sim: Array = []
-	for s in outputs:
-		sim.append(s.duplicate())
-	for item in r.results:
-		if _place(sim, item, r.results[item]) > 0:
+func has_ingredients(r: Resource) -> bool:
+	for item in r.ingredients:
+		if inventory.count_of(item) < r.ingredients[item]:
 			return false
 	return true
 
 
-func can_craft() -> bool:
-	var r := matching_recipe()
-	return r != null and has_room_for(r)
-
-
-## Uses up the ingredients and puts the results in the outputs. False if nothing matches or the outputs are full.
-func craft() -> bool:
-	var r := matching_recipe()
-	if r == null or not has_room_for(r):
+## Crafts recipe `id` once. False (and nothing changes) if the ingredients are missing or the results wouldn't fit.
+func craft(id: String) -> bool:
+	var r: Resource = Data.recipe(id)
+	if not has_ingredients(r):
 		return false
-	for item in r.ingredients:
-		var need: int = r.ingredients[item]
-		for i in SLOTS:
-			var s := inputs[i]
-			if need > 0 and s.get("item", "") == item:
+	var sim: Array = []
+	for s in inventory.slots:
+		sim.append(s.duplicate())
+	_remove(sim, r.ingredients)
+	for item in r.results:
+		if _place(sim, item, r.results[item]) > 0:
+			return false
+	_remove(inventory.slots, r.ingredients)
+	for item in r.results:
+		inventory.add_stack(item, r.results[item])
+	inventory.changed.emit()
+	return true
+
+
+## Takes the ingredients (item id -> count) out of the slot array.
+static func _remove(slots: Array, ingredients: Dictionary) -> void:
+	for item in ingredients:
+		var need: int = ingredients[item]
+		for i in slots.size():
+			if need <= 0:
+				break
+			var s: Dictionary = slots[i]
+			if s.get("item", "") == item:
 				var used := mini(need, s["count"])
 				s["count"] -= used
 				need -= used
 				if s["count"] <= 0:
-					inputs[i] = {}
-	for item in r.results:
-		_place(outputs, item, r.results[item])
-	changed.emit()
-	return true
+					slots[i] = {}
 
 
 ## Stores `count` of `item` in the slot array (merging into stacks, then empty slots); returns how many didn't fit.
@@ -103,32 +77,3 @@ static func _place(slots: Array, item: String, count: int) -> int:
 			slots[i] = {"item": item, "count": moved}
 			left -= moved
 	return left
-
-
-## Drag-and-drop between two slot arrays: moves into an empty slot, merges equal stackable items, else swaps.
-## Output slots never receive anything, and a swap that would put something into one is refused.
-## Returns whether anything moved (the caller emits the `changed` signals).
-static func transfer(src: Array, i: int, dst: Array, j: int, src_is_output := false, dst_is_output := false) -> bool:
-	if is_same(src, dst) and i == j:
-		return false
-	var a: Dictionary = src[i]
-	var b: Dictionary = dst[j]
-	if a.is_empty() or dst_is_output:
-		return false
-	if b.is_empty():
-		dst[j] = a
-		src[i] = {}
-	elif a["item"] == b["item"] and Inv.is_stackable(a["item"]):
-		var moved := mini(Inv.STACK_MAX - b["count"], a["count"])
-		if moved <= 0:
-			return false
-		b["count"] += moved
-		a["count"] -= moved
-		if a["count"] <= 0:
-			src[i] = {}
-	else:
-		if src_is_output:
-			return false
-		src[i] = b
-		dst[j] = a
-	return true

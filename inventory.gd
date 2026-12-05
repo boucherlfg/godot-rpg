@@ -40,6 +40,15 @@ func selected_item() -> String:
 	return s.get("item", "")
 
 
+## Total of `item` over all slots.
+func count_of(item: String) -> int:
+	var n := 0
+	for s in slots:
+		if s.get("item", "") == item:
+			n += s["count"]
+	return n
+
+
 ## Whether at least one of `item` would fit (room in a stack, or a free slot).
 func can_add(item: String) -> bool:
 	if is_stackable(item):

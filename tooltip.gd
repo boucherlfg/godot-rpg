@@ -8,7 +8,7 @@ const FONT_SIZE := 16
 var world: Node2D # main: used to convert the mouse to world coordinates
 var hud: Control
 var inventory: Node
-var panel: Control # the crafting window
+var panel: Control # the crafting list
 
 var title := ""
 var mouse := Vector2.ZERO
@@ -44,21 +44,15 @@ func _query() -> void:
 
 
 func _lookup() -> String:
-	if hud.drag_from >= 0 or (panel != null and panel.drag_from >= 0): # no tooltip while dragging a stack
+	if hud.drag_from >= 0: # no tooltip while dragging a stack
 		return ""
-	if panel != null:
-		var item_name: String = panel.item_name_at(mouse)
-		if item_name != "":
-			return item_name
-		if panel.contains(mouse):
-			return ""
 	var slot: int = hud.slot_at(mouse)
 	if slot >= 0:
 		var s: Dictionary = inventory.slots[slot]
 		if s.is_empty():
 			return ""
 		return inventory.display_name(s["item"])
-	if hud.contains(mouse):
+	if hud.contains(mouse) or (panel != null and panel.contains(mouse)):
 		return ""
 	var thing := _thing_under(world.get_global_mouse_position())
 	return thing.tooltip_title() if thing != null else ""

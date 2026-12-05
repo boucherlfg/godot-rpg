@@ -104,6 +104,7 @@ func _ready() -> void:
 	inventory = preload("res://inventory.gd").new()
 	add_child(inventory)
 	crafting = preload("res://crafting.gd").new()
+	crafting.inventory = inventory
 	add_child(crafting)
 
 	player = $Player
@@ -126,7 +127,6 @@ func _ready() -> void:
 	craft_panel.crafting = crafting
 	craft_panel.inventory = inventory
 	craft_panel.hud = hud
-	hud.panel = craft_panel
 	layer.add_child(craft_panel) # after the hud: it positions itself from the bar
 	var health_hud: Control = preload("res://health_hud.gd").new()
 	health_hud.player = player
