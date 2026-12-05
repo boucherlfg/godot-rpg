@@ -1,13 +1,13 @@
 extends Sprite2D
-## A grave: what a bone turns into after lying around for too long. It keeps up to MAX_SKELETONS skeletons
-## around: when it has fewer, a new one climbs out every RESPAWN_MIN-RESPAWN_MAX seconds. Not solid, can't be
+## A grave: what a bone turns into after lying around for too long. It keeps MAX_SKELETONS skeleton
+## around: when it has none, a new one climbs out every RESPAWN_MIN-RESPAWN_MAX seconds. Not solid, can't be
 ## worked on.
 
 signal skeleton_wanted(grave: Node2D)
 
 const SHEET: Texture2D = preload("res://assets/grave.png")
 const DATA: Resource = preload("res://data/props/grave.tres")
-const MAX_SKELETONS := 2
+const MAX_SKELETONS := 1
 const RESPAWN_MIN := 60.0
 const RESPAWN_MAX := 120.0
 

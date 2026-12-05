@@ -56,6 +56,7 @@ const WOLF_SCALE := 2.0
 # Bones lying around turn into graves (see drop.gd), which spawn skeletons (see grave.gd).
 const MAX_GRAVES := 60
 const GRAVE_SCALE := 3.0
+const GRAVE_GRID := 64.0 # graves are placed on this grid when there is room
 const SHRINE_SCALE := 3.0
 const SHRINE_OFFSET := Vector2(0, -130) # from the world centre (where the player starts)
 const SKELETON_SCALE := 3.0
@@ -64,7 +65,9 @@ const BUSH_SCALE := 2.0 # 32x24 art, same pixel size as the trees
 const VILLAGER_START := 3
 const GOBLIN_START := 3
 const MAX_VILLAGERS := 8 # per faction (villagers, goblins)
-const GOBLIN_CAMP_DIST := 1500.0 # goblins start this far from the shrine
+const VILLAGE_DIST_MIN := 1000.0 # villagers start this far from the shrine
+const VILLAGE_DIST_MAX := 1300.0
+const GOBLIN_CAMP_DIST := 1700.0 # goblins start this far from the shrine
 const VILLAGER_SCALE := 2.0
 const HOUSE_SCALE := 3.0
 const MOVE_IN_MIN := 90.0 # seconds between newcomers (while there is room in the homes)
@@ -457,13 +460,37 @@ func _spawn_rabbit(burrow: Node2D) -> void:
 	burrow.rabbits.append(rabbit)
 
 
-## A grave appears at p (a buried bone).
-func _add_grave(p: Vector2) -> Node2D:
+## The grid spot nearest to p (within a cell or so) that is free of trees and other graves; p itself if none is.
+func _grave_spot(p: Vector2) -> Vector2:
+	var area := Rect2(40, 90, WORLD_SIZE.x - 80, WORLD_SIZE.y - 110)
+	var cell := (p / GRAVE_GRID).round()
+	var best := p
+	var best_d := GRAVE_GRID * 1.1
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var c := (cell + Vector2(dx, dy)) * GRAVE_GRID
+			var d := c.distance_to(p)
+			if d >= best_d or not area.has_point(c) or not _is_free(c, 40.0):
+				continue
+			var taken := false
+			for g in get_tree().get_nodes_in_group("graves"):
+				if g.position.distance_to(c) < GRAVE_GRID * 0.9:
+					taken = true
+					break
+			if not taken:
+				best_d = d
+				best = c
+	return best
+
+
+## A grave appears at p (a buried bone), snapped to the grave grid when possible. `exact` skips the snapping
+## (cemetery plots are already on the grid).
+func _add_grave(p: Vector2, exact := false) -> Node2D:
 	var grave := GraveScript.new()
 	grave.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	grave.scale = Vector2(GRAVE_SCALE, GRAVE_SCALE)
 	grave.offset = Vector2(0, -7)
-	grave.position = p
+	grave.position = p if exact else _grave_spot(p)
 	grave.skeleton_wanted.connect(_spawn_skeleton)
 	add_child(grave)
 	return grave
@@ -575,16 +602,22 @@ func _spawn_sprout() -> void:
 		return
 
 
-## The first villagers appear near the shrine, the first goblins far away from it.
+## The first villagers and goblins settle far from the shrine (and from each other).
 func _spawn_folk(spawn: Vector2) -> void:
 	var rect := Rect2(60, 120, WORLD_SIZE.x - 120, WORLD_SIZE.y - 160)
+	var inner := rect.grow(-250.0)
+	var village := WORLD_SIZE / 2.0
+	for attempt in 100:
+		village = spawn + Vector2.from_angle(randf() * TAU) * randf_range(VILLAGE_DIST_MIN, VILLAGE_DIST_MAX)
+		if inner.has_point(village):
+			break
 	var camp := WORLD_SIZE / 2.0
 	for attempt in 100:
 		camp = spawn + Vector2.from_angle(randf() * TAU) * GOBLIN_CAMP_DIST
-		if rect.grow(-200.0).has_point(camp):
+		if inner.has_point(camp) and camp.distance_to(village) > 1300.0:
 			break
 	for faction in ["villager", "goblin"]:
-		var at := spawn + Vector2.from_angle(randf() * TAU) * randf_range(220.0, 320.0) if faction == "villager" else camp
+		var at := village if faction == "villager" else camp
 		for i in (VILLAGER_START if faction == "villager" else GOBLIN_START):
 			for attempt in 40:
 				var p := at + Vector2(randf_range(-50, 50), randf_range(-50, 50))
@@ -652,8 +685,8 @@ func add_chest(p: Vector2, faction: String) -> Node2D:
 func add_cemetery(p: Vector2, faction: String) -> Node2D:
 	var cem := CemeteryScript.new()
 	cem.faction = faction
-	cem.position = p
-	_reserve(p)
+	cem.position = (p / GRAVE_GRID).round() * GRAVE_GRID # so its plots lie on the grave grid
+	_reserve(cem.position)
 	add_child(cem)
 	for i in cem.CELLS:
 		_reserve(cem.cell_pos(i))
@@ -662,7 +695,7 @@ func add_cemetery(p: Vector2, faction: String) -> Node2D:
 
 ## An NPC buries a bone at p in a cemetery: a normal grave, so it raises skeletons too.
 func bury_bone(p: Vector2) -> Node2D:
-	return _add_grave(p)
+	return _add_grave(p, true)
 
 
 func add_farm(p: Vector2) -> Node2D:

@@ -16,7 +16,7 @@ func _init() -> void:
 
 ## Where the grave of a plot stands.
 func cell_pos(i: int) -> Vector2:
-	return position + Vector2(-46.0 + 46.0 * (i % COLS), 8.0 + 52.0 * (i / COLS) - 10.0)
+	return position + Vector2(-64.0 + 64.0 * (i % COLS), 64.0 * (i / COLS)) # plots lie on the grave grid
 
 
 func cell_free(i: int, who: Node) -> bool:
