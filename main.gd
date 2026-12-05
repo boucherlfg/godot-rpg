@@ -899,6 +899,14 @@ func _update_parties(delta: float) -> void:
 			parties.erase(id)
 
 
+## `creature` (a wolf or skeleton) attacked someone of `village`: the village attacks it on sight from now on.
+func mark_hostile(village: int, creature: Node2D) -> void:
+	var a: Array = creature.get_meta("hostile_to", [])
+	if not a.has(village):
+		a.append(village)
+		creature.set_meta("hostile_to", a)
+
+
 ## A building or member of `village` was attacked: its people nearby fight the attacker.
 func defend_village(village: int, attacker: Node2D, at: Vector2) -> void:
 	for m in get_tree().get_nodes_in_group("v%d" % village):

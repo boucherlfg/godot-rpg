@@ -166,7 +166,9 @@ func attacked_by(attacker: Node2D) -> void:
 		if attacker.is_in_group("folk"):
 			if party != -1:
 				world.alert_party(party, attacker.position) # scouts that are attacked know where to look
-			world.defend_village(village, attacker, position)
+		else:
+			world.mark_hostile(village, attacker) # a wolf or skeleton that attacks one of them is attacked on sight from now on
+		world.defend_village(village, attacker, position)
 		if task != Task.FIGHT: # another village, a wolf or a skeleton: it hits back
 			_begin_fight(attacker)
 	else:
@@ -599,7 +601,7 @@ func _gather(item: String, n := 1) -> bool:
 # --- fighting --------------------------------------------------------------------------------------
 
 ## The nearest enemy to attack: only scouts go after other villages (their agents first, then buildings); any NPC
-## attacks the player when its village is hostile to them. Null if none is in sight.
+## attacks a wolf or skeleton that attacked its village, and the player when its village is hostile to them. Null if none is in sight.
 func _find_enemy() -> Node2D:
 	var best: Node2D = null
 	var best_d := SIGHT * SIGHT
@@ -619,6 +621,15 @@ func _find_enemy() -> Node2D:
 					best = b
 		if best != null:
 			return best
+	best_d = SIGHT * SIGHT
+	for g in ["wolves", "skeletons"]: # creatures that attacked its village
+		for n in get_tree().get_nodes_in_group(g):
+			var sq := position.distance_squared_to(n.position)
+			if sq < best_d and not n.cleared and n.get_meta("hostile_to", []).has(village) and _open(n, Task.FIGHT):
+				best_d = sq
+				best = n
+	if best != null:
+		return best
 	var pl: Node2D = world.player
 	if world.relations.hostile(village) and not pl.dead:
 		if position.distance_squared_to(pl.position) < SIGHT * SIGHT * 2.0:
