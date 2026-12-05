@@ -30,7 +30,6 @@ const PLANT_TIME := 0.5 # seconds to plant an acorn
 const PLANT_REACH := 48.0 # how close the player must stand to plant
 const PICKUP_RANGE := 24.0
 const MAGNET_RANGE := 80.0
-const MAGNET_SPEED := 260.0
 
 var inventory: Node
 var hp := MAX_HP
@@ -44,6 +43,7 @@ var target := Vector2.ZERO
 var moving := false
 var phase := 0.0
 
+var pickup_target: Node2D = null # the item the player right-clicked and is walking to
 var attack_target: Node2D = null # tree (with the axe) or boulder (with the pickaxe) being worked on
 var attack_tool := ""
 var feeding := false # the 'attack' is really feeding the animal the item in hand
@@ -93,6 +93,12 @@ func _set_target(p: Vector2) -> void:
 
 func _try_attack(p: Vector2) -> void:
 	if inventory == null:
+		return
+	var drop := _target_at(p, ["drops"]) # right-clicking an item picks it up
+	if drop != null:
+		_cancel_attack()
+		pickup_target = drop
+		_set_target(drop.position)
 		return
 	var tool: String = inventory.selected_item() # "" when the slot is empty
 	var data: Resource = Data.item(tool) if tool != "" else null
@@ -167,6 +173,7 @@ func _approach_attack_target() -> void:
 
 
 func _cancel_attack() -> void:
+	pickup_target = null
 	feeding = false
 	planting = false
 	attack_target = null
@@ -251,26 +258,23 @@ func respawn() -> void:
 	health_changed.emit()
 
 
-func _pick_up_drops(delta: float) -> void:
+## Items are only picked up by right-clicking them: the player walks to the clicked item and takes it. (Items the
+## player dropped become free for villagers and goblins once the player has walked away from them.)
+func _pick_up_drops(_delta: float) -> void:
 	for d in get_tree().get_nodes_in_group("drops"):
-		var dist := position.distance_to(d.position)
-		if not d.armed: # dropped by the player: wait until they have walked away from it
-			if dist > MAGNET_RANGE + 10.0:
-				d.armed = true
-			continue
-		if not d.can_pick():
-			continue
-		if dist >= MAGNET_RANGE:
-			continue
-		if not inventory.can_add(d.item): # bag is full: leave the item exactly where it is
-			continue
-		if dist < PICKUP_RANGE:
-			d.count = inventory.add_stack(d.item, d.count) # leftovers stay on the ground if the bag is full
-			if d.count <= 0:
-				d.remove_from_group("drops")
-				d.queue_free()
-		else:
-			d.position = d.position.move_toward(position, MAGNET_SPEED * delta) # drift toward player
+		if not d.armed and position.distance_to(d.position) > MAGNET_RANGE + 10.0:
+			d.armed = true
+	if pickup_target == null:
+		return
+	if not is_instance_valid(pickup_target) or not pickup_target.is_in_group("drops") or not inventory.can_add(pickup_target.item):
+		pickup_target = null # gone, or the bag is full: the item stays where it is
+		return
+	if position.distance_to(pickup_target.position) < PICKUP_RANGE and pickup_target.can_pick():
+		pickup_target.count = inventory.add_stack(pickup_target.item, pickup_target.count) # leftovers stay if the bag fills
+		if pickup_target.count <= 0:
+			pickup_target.remove_from_group("drops")
+			pickup_target.queue_free()
+		pickup_target = null
 
 
 ## Snappy chop: a quick wind-up away from the tree, a fast strike into it (the hit lands at

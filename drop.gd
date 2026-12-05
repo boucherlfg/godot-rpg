@@ -32,6 +32,11 @@ func tooltip_title() -> String:
 	return preload("res://inventory.gd").display_name(item)
 
 
+## The player right-clicks an item to pick it up.
+func contains_point(p: Vector2) -> bool:
+	return hover_contains(p)
+
+
 func hover_contains(p: Vector2) -> bool:
 	return Rect2(position + Vector2(-16, -22), Vector2(32, 32)).has_point(p)
 

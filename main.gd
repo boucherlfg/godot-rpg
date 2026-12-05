@@ -114,6 +114,7 @@ const Data := preload("res://data/data.gd")
 
 var inventory: Node
 var crafting: Node
+var hud_group: Control # the HUD: hidden while the player is dead or has not spawned yet
 var relations: Node # how villagers and goblins feel about the player
 var clock := 0.0
 var shed_check_left := 0.0
@@ -158,17 +159,23 @@ func _ready() -> void:
 	_add_camera(player)
 
 	var layer := CanvasLayer.new()
+	hud_group = Control.new() # everything the player sees while playing; hidden while dead or before Spawn
+	hud_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(hud_group)
+	hud_group.visible = not player.dead # hidden until Spawn is pressed...
+	player.health_changed.connect(func(): hud_group.visible = not player.dead) # ...and again whenever the player is dead
 	var hud: Control = preload("res://hud.gd").new()
 	hud.inventory = inventory
-	layer.add_child(hud)
+	hud_group.add_child(hud)
 	var craft_panel: Control = preload("res://crafting_panel.gd").new()
 	craft_panel.crafting = crafting
 	craft_panel.inventory = inventory
 	craft_panel.hud = hud
-	layer.add_child(craft_panel) # after the hud: it positions itself from the bar
+	hud_group.add_child(craft_panel) # after the hud: it positions itself from the bar
 	var health_hud: Control = preload("res://health_hud.gd").new()
 	health_hud.player = player
-	layer.add_child(health_hud)
+	hud_group.add_child(health_hud)
+	hud_group.add_child(preload("res://speed_panel.gd").new())
 	hud.drop_requested.connect(_on_inventory_drop)
 	hud.eat_requested.connect(_on_eat_requested)
 	var death_menu: Control = preload("res://death_menu.gd").new()
