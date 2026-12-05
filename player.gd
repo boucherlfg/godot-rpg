@@ -6,6 +6,7 @@ extends Node2D
 signal target_set(pos: Vector2)
 signal health_changed
 signal died # hp ran out: waits for respawn()
+signal spawned # the player appeared (first spawn or respawn)
 
 const SPEED := 220.0
 const FRAME_H := 28
@@ -288,7 +289,10 @@ func respawn() -> void:
 	sprite.rotation = 0.0
 	sprite.modulate = Color.WHITE
 	add_to_group("living")
+	sprite.modulate = Color(1, 1, 1, 0) # fades in with the spawn effect
+	create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.6)
 	health_changed.emit()
+	spawned.emit()
 
 
 ## Items are only picked up by right-clicking them: the player walks to the clicked item and takes it. (Items the

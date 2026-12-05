@@ -157,6 +157,7 @@ func _ready() -> void:
 	player.world_rect = Rect2(Vector2.ZERO, WORLD_SIZE).grow(-16.0)
 	player.target_set.connect(_on_target_set)
 	player.died.connect(relations.reset) # dying clears every grudge
+	player.spawned.connect(func(): _spawn_vfx(player.position))
 	_add_camera(player)
 
 	var layer := CanvasLayer.new()
@@ -254,6 +255,13 @@ func _on_inventory_drop(slot: int, _screen_pos: Vector2) -> void:
 	add_child(drop)
 	var tw := drop.create_tween()
 	tw.tween_property(drop, "position", dest, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## The light effect where the player appears.
+func _spawn_vfx(p: Vector2) -> void:
+	var fx := preload("res://spawn_vfx.gd").new()
+	fx.position = p
+	add_child(fx)
 
 
 ## Right-click on an inventory slot: eats one of the food there (if it heals and the player is hurt).
