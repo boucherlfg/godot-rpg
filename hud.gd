@@ -8,6 +8,7 @@ const MARGIN := 12.0
 const ICON_SCALE := 2.0
 
 signal drop_requested(slot: int, screen_pos: Vector2) # an item was dragged out of the bar into the world
+signal eat_requested(slot: int) # right-click on a slot
 
 const DRAG_START := 6.0 # pixels the mouse must move before a press becomes a drag
 
@@ -51,7 +52,14 @@ func contains(screen_pos: Vector2) -> bool:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		if event.pressed:
+			for i in inventory.SLOT_COUNT:
+				if _slot_rect(i).has_point(event.position):
+					eat_requested.emit(i)
+					break
+		accept_event() # the bar's right clicks never reach the world
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			for i in inventory.SLOT_COUNT:
 				if _slot_rect(i).has_point(event.position):

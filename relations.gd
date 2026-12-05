@@ -15,6 +15,12 @@ func offend(village: int) -> void:
 	value[village] = maxf(MIN, value.get(village, 0.0) - HIT_PENALTY)
 
 
+## Everybody forgives (the player died).
+func reset() -> void:
+	for v in value:
+		value[v] = 0.0
+
+
 func hostile(village: int) -> bool:
 	return value.get(village, 0.0) < HOSTILE_BELOW
 

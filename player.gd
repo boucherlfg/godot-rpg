@@ -219,6 +219,16 @@ func take_hit(from: Vector2, damage := 1, attacker: Node2D = null) -> void:
 	create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.25)
 
 
+## Eating restores health (up to MAX_HP).
+func heal(n: int) -> void:
+	if dead:
+		return
+	hp = mini(MAX_HP, hp + n)
+	health_changed.emit()
+	sprite.modulate = Color(0.6, 1.0, 0.6)
+	create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.3)
+
+
 ## Not in the world yet (the start menu is up): invisible, untouchable, until respawn().
 func wait_for_spawn() -> void:
 	dead = true

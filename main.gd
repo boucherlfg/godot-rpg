@@ -152,6 +152,7 @@ func _ready() -> void:
 	player.wait_for_spawn()
 	player.world_rect = Rect2(Vector2.ZERO, WORLD_SIZE).grow(-16.0)
 	player.target_set.connect(_on_target_set)
+	player.died.connect(relations.reset) # dying clears every grudge
 	_add_camera(player)
 
 	var layer := CanvasLayer.new()
@@ -167,6 +168,7 @@ func _ready() -> void:
 	health_hud.player = player
 	layer.add_child(health_hud)
 	hud.drop_requested.connect(_on_inventory_drop)
+	hud.eat_requested.connect(_on_eat_requested)
 	var death_menu: Control = preload("res://death_menu.gd").new()
 	death_menu.player = player
 	layer.add_child(death_menu)
@@ -242,6 +244,18 @@ func _on_inventory_drop(slot: int, _screen_pos: Vector2) -> void:
 	add_child(drop)
 	var tw := drop.create_tween()
 	tw.tween_property(drop, "position", dest, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## Right-click on an inventory slot: eats one of the food there (if it heals and the player is hurt).
+func _on_eat_requested(slot: int) -> void:
+	var s: Dictionary = inventory.slots[slot]
+	if s.is_empty() or player.dead or player.hp >= player.MAX_HP:
+		return
+	var heal: int = Data.item(s["item"]).heal
+	if heal <= 0:
+		return
+	inventory.take_one(slot)
+	player.heal(heal)
 
 
 func _shed_from(tree: Node2D) -> void:

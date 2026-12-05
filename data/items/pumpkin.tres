@@ -10,3 +10,4 @@ stackable = true
 tool_kind = "none"
 plants = "plant"
 food = "plant"
+heal = 2

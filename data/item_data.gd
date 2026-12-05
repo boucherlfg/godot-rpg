@@ -15,3 +15,5 @@ extends Resource
 ## What kind of animal eats it when hungry: "plant" (rabbits: berries, vegetables, leaves),
 ## "meat" (wolves: meat, bones), or "" for nothing.
 @export var food := ""
+## Health the player regains by eating it (right-click in the inventory); 0 means it can't be eaten.
+@export var heal := 0
