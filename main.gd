@@ -61,12 +61,16 @@ const SHRINE_OFFSET := Vector2(0, -130) # from the world centre (where the playe
 const SKELETON_SCALE := 3.0
 const BUSH_SCALE := 2.0 # 32x24 art, same pixel size as the trees
 # Villagers (see villager.gd) build houses and farms; each finished house lets the village grow to 2 villagers per house.
-const VILLAGER_START := 2
-const MAX_VILLAGERS := 8
+const VILLAGER_START := 3
+const GOBLIN_START := 3
+const MAX_VILLAGERS := 8 # per faction (villagers, goblins)
+const GOBLIN_CAMP_DIST := 1500.0 # goblins start this far from the shrine
 const VILLAGER_SCALE := 2.0
 const HOUSE_SCALE := 3.0
-const MOVE_IN_MIN := 60.0 # seconds between newcomers (while there is room in the houses)
-const MOVE_IN_MAX := 120.0
+const MOVE_IN_MIN := 90.0 # seconds between newcomers (while there is room in the homes)
+const MOVE_IN_MAX := 150.0
+const MOVE_IN_SCALE := {"villager": 1.0, "goblin": 0.5} # goblins reproduce faster...
+const HOME_ROOM := {"villager": 2, "goblin": 3} # ...and fit more in a tent
 
 const TreeScript := preload("res://tree.gd")
 const BoulderScript := preload("res://boulder.gd")
@@ -83,6 +87,8 @@ const DropScript := preload("res://drop.gd")
 const VillagerScript := preload("res://villager.gd")
 const HouseScript := preload("res://house.gd")
 const FarmScript := preload("res://farm.gd")
+const ChestScript := preload("res://chest.gd")
+const CemeteryScript := preload("res://cemetery.gd")
 
 # Trees shed leaves, branches, berries or acorns within 1 m (= one 64px tile) every 60-120 s.
 const METER := 64.0
@@ -97,13 +103,14 @@ const Data := preload("res://data/data.gd")
 
 var inventory: Node
 var crafting: Node
+var relations: Node # how villagers and goblins feel about the player
 var clock := 0.0
 var shed_check_left := 0.0
 var sprout_left := randf_range(SPROUT_MIN, SPROUT_MAX)
 var boulder_left := randf_range(BOULDER_SPAWN_MIN, BOULDER_SPAWN_MAX)
 var bush_left := randf_range(BUSH_SPAWN_MIN, BUSH_SPAWN_MAX)
 var wild_left := randf_range(WILD_SPAWN_MIN, WILD_SPAWN_MAX)
-var move_in_left := randf_range(MOVE_IN_MIN, MOVE_IN_MAX)
+var move_in_left := {"villager": randf_range(MOVE_IN_MIN, MOVE_IN_MAX), "goblin": randf_range(MOVE_IN_MIN, MOVE_IN_MAX) * 0.5}
 var occupied := {} # spatial hash: Vector2i cell -> Array of reserved spots (trees and boulders)
 var player: Node2D
 var marker_pos := Vector2.ZERO
@@ -114,6 +121,8 @@ func _ready() -> void:
 	y_sort_enabled = true # trees and player overlap correctly by depth
 	inventory = preload("res://inventory.gd").new()
 	add_child(inventory)
+	relations = preload("res://relations.gd").new()
+	add_child(relations)
 	crafting = preload("res://crafting.gd").new()
 	crafting.inventory = inventory
 	add_child(crafting)
@@ -158,7 +167,7 @@ func _ready() -> void:
 	add_child(layer)
 
 	_spawn_trees(player.position)
-	_spawn_villagers(player.position)
+	_spawn_folk(player.position)
 
 
 func _add_camera(player: Node2D) -> void:
@@ -449,13 +458,15 @@ func _spawn_rabbit(burrow: Node2D) -> void:
 
 
 ## A grave appears at p (a buried bone).
-func _add_grave(p: Vector2) -> Node2D:
+func _add_grave(p: Vector2, peaceful := false) -> Node2D:
 	var grave := GraveScript.new()
+	grave.peaceful = peaceful
 	grave.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	grave.scale = Vector2(GRAVE_SCALE, GRAVE_SCALE)
 	grave.offset = Vector2(0, -7)
 	grave.position = p
-	grave.skeleton_wanted.connect(_spawn_skeleton)
+	if not peaceful:
+		grave.skeleton_wanted.connect(_spawn_skeleton)
 	add_child(grave)
 	return grave
 
@@ -566,19 +577,29 @@ func _spawn_sprout() -> void:
 		return
 
 
-## The first villagers appear near the shrine.
-func _spawn_villagers(spawn: Vector2) -> void:
-	var at := spawn + Vector2.from_angle(randf() * TAU) * randf_range(220.0, 320.0)
-	for i in VILLAGER_START:
-		for attempt in 40:
-			var p := at + Vector2(randf_range(-50, 50), randf_range(-50, 50))
-			if Rect2(60, 120, WORLD_SIZE.x - 120, WORLD_SIZE.y - 160).has_point(p) and _is_free(p, 24.0):
-				_add_villager(p)
-				break
+## The first villagers appear near the shrine, the first goblins far away from it.
+func _spawn_folk(spawn: Vector2) -> void:
+	var rect := Rect2(60, 120, WORLD_SIZE.x - 120, WORLD_SIZE.y - 160)
+	var camp := WORLD_SIZE / 2.0
+	for attempt in 100:
+		camp = spawn + Vector2.from_angle(randf() * TAU) * GOBLIN_CAMP_DIST
+		if rect.grow(-200.0).has_point(camp):
+			break
+	for faction in ["villager", "goblin"]:
+		var at := spawn + Vector2.from_angle(randf() * TAU) * randf_range(220.0, 320.0) if faction == "villager" else camp
+		for i in (VILLAGER_START if faction == "villager" else GOBLIN_START):
+			for attempt in 40:
+				var p := at + Vector2(randf_range(-50, 50), randf_range(-50, 50))
+				if rect.has_point(p) and _is_free(p, 24.0):
+					_add_folk(p, faction)
+					break
 
 
-func _add_villager(p: Vector2) -> Node2D:
+func _add_folk(p: Vector2, faction: String) -> Node2D:
 	var v := VillagerScript.new()
+	v.setup(faction)
+	if faction == "villager": # settlers arrive with some building materials
+		v.stock = {"log": 4, "rock": 3}
 	v.world = self
 	v.world_rect = Rect2(Vector2.ZERO, WORLD_SIZE).grow(-24.0)
 	v.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -601,21 +622,56 @@ func find_build_spot(near: Vector2, min_r: float, max_r: float, spacing: float) 
 	return Vector2.INF
 
 
-func add_house(p: Vector2) -> Node2D:
+## A house (villagers) or tent (goblins) site at p.
+func add_home(p: Vector2, faction: String) -> Node2D:
 	var house := HouseScript.new()
+	house.setup(faction)
 	house.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	house.scale = Vector2(HOUSE_SCALE, HOUSE_SCALE)
 	house.offset = Vector2(0, -12) # 24px-tall art, bottom edge on the node origin
 	house.position = p
 	house.finished.connect(_on_house_finished)
+	house.destroyed.connect(_on_building_destroyed)
 	_reserve(p)
 	add_child(house)
 	return house
 
 
+func add_chest(p: Vector2, faction: String) -> Node2D:
+	var chest := ChestScript.new()
+	chest.setup(faction)
+	chest.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	chest.scale = Vector2(3, 3)
+	chest.offset = Vector2(0, -8) # 16px art, bottom edge on the node origin
+	chest.position = p
+	chest.destroyed.connect(_on_building_destroyed)
+	_reserve(p)
+	add_child(chest)
+	return chest
+
+
+## A cemetery zone of the faction at p.
+func add_cemetery(p: Vector2, faction: String) -> Node2D:
+	var cem := CemeteryScript.new()
+	cem.faction = faction
+	cem.position = p
+	_reserve(p)
+	add_child(cem)
+	for i in cem.CELLS:
+		_reserve(cem.cell_pos(i))
+	queue_redraw()
+	return cem
+
+
+## An NPC buries a bone at p in a cemetery: a peaceful grave.
+func bury_bone(p: Vector2) -> Node2D:
+	return _add_grave(p, true)
+
+
 func add_farm(p: Vector2) -> Node2D:
 	var farm := FarmScript.new()
 	farm.position = p
+	farm.destroyed.connect(_on_building_destroyed)
 	_reserve(p)
 	add_child(farm)
 	for i in farm.CELLS:
@@ -630,23 +686,35 @@ func villager_plant(veg: String, p: Vector2) -> Node2D:
 	return _add_plant(p, veg, 0)
 
 
-func _on_house_finished(house: Node2D) -> void:
-	_move_in(house.position)
+func _on_house_finished(_house: Node2D) -> void:
+	pass # newcomers arrive on the move-in timer
 
 
-func _built_houses() -> Array[Node2D]:
+## A house, tent or farm was knocked down: its spot is free again.
+func _on_building_destroyed(b: Node2D) -> void:
+	_unreserve(b.position)
+	if b.has_method("contents"): # a chest spills what it held
+		var held: Dictionary = b.contents()
+		for item in held:
+			_drop_items(b.position, item, mini(held[item], 6))
+	if b.has_method("cell_pos"):
+		for i in b.CELLS:
+			_unreserve(b.cell_pos(i))
+
+
+func _built_homes(faction: String) -> Array[Node2D]:
 	var out: Array[Node2D] = []
-	for h in get_tree().get_nodes_in_group("houses"):
+	for h in get_tree().get_nodes_in_group("houses" if faction == "villager" else "tents"):
 		if h.is_built():
 			out.append(h)
 	return out
 
 
-## A newcomer settles at a house, if the houses have room (2 villagers each).
-func _move_in(at: Vector2) -> void:
-	var count := get_tree().get_nodes_in_group("villagers").size()
-	if count < MAX_VILLAGERS and count < 2 * _built_houses().size():
-		_add_villager(at + Vector2(randf_range(-20, 20), 20))
+## A newcomer settles at a home of the faction, if the homes have room (2 villagers or 3 goblins each).
+func _move_in(at: Vector2, faction: String) -> void:
+	var count := get_tree().get_nodes_in_group(faction + "s").size()
+	if count < MAX_VILLAGERS and count < HOME_ROOM[faction] * _built_homes(faction).size():
+		_add_folk(at + Vector2(randf_range(-20, 20), 20), faction)
 
 
 func _on_target_set(pos: Vector2) -> void:
@@ -672,12 +740,13 @@ func _process(delta: float) -> void:
 	if wild_left <= 0.0:
 		wild_left = randf_range(WILD_SPAWN_MIN, WILD_SPAWN_MAX)
 		_spawn_wild_plant()
-	move_in_left -= delta
-	if move_in_left <= 0.0:
-		move_in_left = randf_range(MOVE_IN_MIN, MOVE_IN_MAX)
-		var houses := _built_houses()
-		if not houses.is_empty():
-			_move_in(houses.pick_random().position)
+	for faction in move_in_left:
+		move_in_left[faction] -= delta
+		if move_in_left[faction] <= 0.0:
+			move_in_left[faction] = randf_range(MOVE_IN_MIN, MOVE_IN_MAX) * MOVE_IN_SCALE[faction]
+			var homes := _built_homes(faction)
+			if not homes.is_empty():
+				_move_in(homes.pick_random().position, faction)
 	shed_check_left -= delta
 	if shed_check_left <= 0.0:
 		shed_check_left = SHED_CHECK_EVERY
@@ -693,8 +762,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0, Vector2(4, 4))
 	draw_texture_rect(grass, Rect2(Vector2.ZERO, WORLD_SIZE / 4.0), true)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	for farm in get_tree().get_nodes_in_group("farms"):
-		farm.draw_soil(self)
+	for zone in get_tree().get_nodes_in_group("farms") + get_tree().get_nodes_in_group("cemeteries"):
+		zone.draw_soil(self)
 	if marker_time > 0.0:
 		var r := 8.0 + (0.6 - marker_time) * 20.0
 		draw_arc(marker_pos, r, 0, TAU, 24, Color(1, 1, 1, marker_time / 0.6), 2.0)

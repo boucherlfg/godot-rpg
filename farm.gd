@@ -3,11 +3,17 @@ extends Node2D
 ## (real wild plants, see plant.gd) and harvest them when ripe. The soil is drawn by main.gd (draw_soil) so it
 ## lies under everything else.
 
+signal destroyed(farm: Node2D)
+
 const COST := {"log": 2}
+const HP := 6
 const WORK_NEEDED := 4.0
 const CELLS := 4
 const SOIL := Rect2(-58, -46, 116, 108)
 
+var faction := "villager"
+var hp := HP
+var cleared := false # destroyed
 var work := 0.0
 var builder: Node = null
 var plants: Array = [null, null, null, null] # the plant growing in each cell
@@ -16,6 +22,7 @@ var claims: Array = [null, null, null, null] # the villager on their way to plan
 
 func _init() -> void:
 	add_to_group("farms")
+	add_to_group("buildings")
 
 
 func is_built() -> bool:
@@ -31,6 +38,23 @@ func add_work(delta: float) -> void:
 		return
 	work += delta
 	get_parent().queue_redraw()
+
+
+## One blow from an enemy. Returns true if the farm is wrecked (the crops stay).
+func hit() -> bool:
+	if cleared:
+		return false
+	hp -= 1
+	if hp > 0:
+		return false
+	cleared = true
+	remove_from_group("farms")
+	remove_from_group("buildings")
+	destroyed.emit(self)
+	var world := get_parent()
+	queue_free()
+	world.queue_redraw()
+	return true
 
 
 ## Where the crop of a cell stands (its feet).
@@ -54,6 +78,10 @@ func draw_soil(c: CanvasItem) -> void:
 	while y < r.end.y - 4.0:
 		c.draw_line(Vector2(r.position.x + 5, y), Vector2(r.end.x - 5, y), Color(0.27, 0.17, 0.1, a), 3.0)
 		y += 13.0
+
+
+func contains_point(_p: Vector2) -> bool:
+	return false # the player plants and walks on it; only the other faction wrecks it
 
 
 func tooltip_title() -> String:

@@ -59,6 +59,7 @@ var sprite := Sprite2D.new()
 
 func _ready() -> void:
 	add_to_group("living") # scares rabbits
+	add_to_group("player")
 	target = position
 	sprite.texture = preload("res://assets/player.png")
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -112,7 +113,7 @@ func _try_attack(p: Vector2) -> void:
 	if found == null and data != null and data.tool_kind != "":
 		found = _target_at(p, FORAGE_GROUPS)
 	if found == null:
-		found = _target_at(p, ["animals", "graves"]) # fight bare-handed (graves can be destroyed too)
+		found = _target_at(p, ["animals", "graves", "buildings"]) # fight bare-handed (graves can be destroyed too)
 	if found == null:
 		if data != null and data.plants != "": # free ground: plant the seed / berry / vegetable
 			_try_plant(p)
