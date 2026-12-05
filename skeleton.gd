@@ -2,12 +2,13 @@ extends Sprite2D
 ## A skeleton that climbs out of a grave. It stands around its grave and attacks anything living (except other
 ## skeletons) that comes within GUARD_RANGE of the tomb, chasing it until it dies or gets beyond LEASH from the
 ## grave, then goes back. It also fights back against whatever hits it. Dies after hit_points hits and drops
-## what data/props/skeleton.tres says.
+## what data/props/skeleton.tres says. When the graves around its spot are full (see main.gd grave_room), it
+## carries the bone off to a new spot far from them and buries it there.
 
 signal died(skeleton: Node2D, prop_id: String)
 signal buried(pos: Vector2) # it buried a bone here: a new grave
 
-enum State { IDLE, WALK, CHASE, FETCH, BURY }
+enum State { IDLE, WALK, CHASE, FETCH, BURY, CARRY }
 
 const SHEET: Texture2D = preload("res://assets/skeleton.png")
 const Health := preload("res://health.gd")
@@ -175,9 +176,19 @@ func _process(delta: float) -> void:
 		State.BURY:
 			bury_left -= delta
 			if bury_left <= 0.0:
-				buried.emit(position + Vector2(0, -2))
-				state = State.IDLE
-				pause_left = randf_range(1.0, 3.0)
+				var world := get_parent()
+				if world.grave_room(position):
+					buried.emit(position + Vector2(0, -2))
+					state = State.IDLE
+					pause_left = randf_range(1.0, 3.0)
+				else: # too many graves here already: bring the bone to a new cemetery
+					dest = world.grave_site(position)
+					state = State.CARRY
+		State.CARRY:
+			hopping = true
+			if _step_to(dest, WALK_SPEED * 1.6, delta):
+				state = State.BURY
+				bury_left = BURY_TIME
 		State.IDLE:
 			pause_left -= delta
 			if pause_left <= 0.0:

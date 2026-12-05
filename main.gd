@@ -57,6 +57,8 @@ const WOLF_SCALE := 2.0
 const MAX_GRAVES := 60
 const GRAVE_SCALE := 3.0
 const GRAVE_GRID := 64.0 # graves are placed on this grid when there is room
+const GRAVE_CLUSTER := 6 # at most this many graves within GRAVE_RADIUS of each other
+const GRAVE_RADIUS := 220.0
 const SHRINE_SCALE := 3.0
 const SHRINE_OFFSET := Vector2(0, -130) # from the world centre (where the player starts)
 const SKELETON_SCALE := 3.0
@@ -437,7 +439,7 @@ func can_plant_at(p: Vector2, item := "acorn") -> bool:
 		if get_tree().get_nodes_in_group("plants").size() >= MAX_WILD:
 			return false
 	elif kind == "grave":
-		if get_tree().get_nodes_in_group("graves").size() >= MAX_GRAVES:
+		if get_tree().get_nodes_in_group("graves").size() >= MAX_GRAVES or not grave_room(p):
 			return false
 	elif get_tree().get_nodes_in_group("trees").size() >= MAX_TREES:
 		return false
@@ -486,6 +488,37 @@ func _spawn_rabbit(burrow: Node2D) -> void:
 	burrow.rabbits.append(rabbit)
 
 
+## How many graves lie within GRAVE_RADIUS of p.
+func grave_count(p: Vector2) -> int:
+	var n := 0
+	for g in get_tree().get_nodes_in_group("graves"):
+		if g.position.distance_squared_to(p) < GRAVE_RADIUS * GRAVE_RADIUS:
+			n += 1
+	return n
+
+
+## Whether another grave may be placed at p: no more than GRAVE_CLUSTER graves would be within GRAVE_RADIUS of
+## each other (counting the new one).
+func grave_room(p: Vector2) -> bool:
+	if grave_count(p) >= GRAVE_CLUSTER:
+		return false
+	for g in get_tree().get_nodes_in_group("graves"): # and it must not overfill a neighbour's surroundings
+		if g.position.distance_squared_to(p) < GRAVE_RADIUS * GRAVE_RADIUS and grave_count(g.position) >= GRAVE_CLUSTER:
+			return false
+	return true
+
+
+## A free spot for a new cemetery: far from `from`, with no graves around it (falls back to a random far spot).
+func grave_site(from: Vector2) -> Vector2:
+	var area := Rect2(80, 140, WORLD_SIZE.x - 160, WORLD_SIZE.y - 200)
+	var p := from
+	for attempt in 60:
+		p = from + Vector2.from_angle(randf() * TAU) * randf_range(500.0, 1200.0)
+		if area.has_point(p) and _is_free(p, 60.0) and grave_count(p) == 0:
+			return p
+	return p.clamp(area.position, area.end)
+
+
 ## The grid spot nearest to p (within a cell or so) that is free of trees and other graves; p itself if none is.
 func _grave_spot(p: Vector2) -> Vector2:
 	var area := Rect2(40, 90, WORLD_SIZE.x - 80, WORLD_SIZE.y - 110)
@@ -496,7 +529,7 @@ func _grave_spot(p: Vector2) -> Vector2:
 		for dy in range(-1, 2):
 			var c := (cell + Vector2(dx, dy)) * GRAVE_GRID
 			var d := c.distance_to(p)
-			if d >= best_d or not area.has_point(c) or not _is_free(c, 40.0):
+			if d >= best_d or not area.has_point(c) or not _is_free(c, 40.0) or not grave_room(c):
 				continue
 			var taken := false
 			for g in get_tree().get_nodes_in_group("graves"):
@@ -547,7 +580,7 @@ func _add_shrine(p: Vector2) -> Node2D:
 
 ## A skeleton buried a bone at p: a grave, unless there are already MAX_GRAVES (then the bone is just gone).
 func _on_skeleton_buried(p: Vector2) -> void:
-	if get_tree().get_nodes_in_group("graves").size() < MAX_GRAVES:
+	if get_tree().get_nodes_in_group("graves").size() < MAX_GRAVES and grave_room(p):
 		_add_grave(p)
 
 
@@ -732,6 +765,8 @@ func add_cemetery(p: Vector2, village: int) -> Node2D:
 
 ## An NPC buries a bone at p in a cemetery: a normal grave, so it raises skeletons too.
 func bury_bone(p: Vector2) -> Node2D:
+	if not grave_room(p):
+		return null # too many graves around: the bone is not buried
 	return _add_grave(p, true)
 
 

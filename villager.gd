@@ -77,6 +77,7 @@ var build_speed := 1.0 # goblins build faster
 var claimed: Node = null # the target this NPC has a reservation on
 var want_item := "" # what a chest trip is for
 var want_n := 1
+var bury_block := 0.0 # seconds before it tries to bury again after a failure
 var last_attacker: Node2D = null # who hit it last (to see what kills them)
 var cleared := false # dead
 var task := Task.IDLE
@@ -439,7 +440,7 @@ func _fetch(chest: Node2D, item: String, n: int) -> bool:
 ## Buries a bone it carries in a plot of its faction's cemetery, marking out a new cemetery (far from the
 ## homes) when there is none or all are full.
 func _plan_bury() -> bool:
-	if stock.get("bone", 0) <= 0:
+	if stock.get("bone", 0) <= 0 or bury_block > 0.0:
 		return false
 	var cems: Array[Node2D] = _mine("cemeteries")
 	for c in cems:
@@ -454,8 +455,12 @@ func _plan_bury() -> bool:
 	var near: Vector2 = _village_center()
 	if near == Vector2.INF:
 		near = position
-	var p: Vector2 = world.find_build_spot(near, CEMETERY_MIN, CEMETERY_MAX, 120.0)
-	if p == Vector2.INF:
+	var p: Vector2 = Vector2.INF
+	for attempt in 10: # a spot with no graves around it
+		p = world.find_build_spot(near, CEMETERY_MIN, CEMETERY_MAX, 120.0)
+		if p == Vector2.INF or world.grave_count(p) == 0:
+			break
+	if p == Vector2.INF or world.grave_count(p) > 0:
 		return false
 	var cem: Node2D = world.add_cemetery(p, village)
 	cem.claims[0] = self
@@ -692,6 +697,7 @@ func _step_to(p: Vector2, speed: float, delta: float) -> bool:
 
 
 func _process(delta: float) -> void:
+	bury_block = maxf(0.0, bury_block - delta)
 	if task != Task.EAT:
 		hunger_left -= delta
 	if hp < max_hp:
@@ -800,8 +806,12 @@ func _work(delta: float) -> bool:
 			lean = 0.15
 			if work_left <= 0.0:
 				if stock.get("bone", 0) > 0:
-					stock["bone"] -= 1
-					target.plots[cell] = world.bury_bone(target.cell_pos(cell))
+					var grave: Node2D = world.bury_bone(target.cell_pos(cell))
+					if grave != null:
+						stock["bone"] -= 1
+						target.plots[cell] = grave
+					else:
+						bury_block = 90.0 # too many graves around there: it keeps the bone for now
 				target.claims[cell] = null
 				_rest(0.4)
 		Task.PLANT:
