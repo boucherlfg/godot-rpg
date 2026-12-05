@@ -8,7 +8,7 @@ extends Sprite2D
 ## Every target can only be worked on by a few at a time (LIMITS), so the NPCs spread out over the tasks.
 ## Goblins do the same but build tents (no farms), are squishier, and build and reproduce faster. Villagers and goblins attack each other on sight (agents and
 ## buildings); the player is only attacked by a faction that is hostile to them (see relations.gd).
-## It carries what it gathers in `stock` and drops it when it dies. Wolves and skeletons are run away from.
+## It carries what it gathers in `stock` and drops it when it dies. It doesn't fear wolves (it fights them when they attack) but runs from skeletons.
 
 signal died(villager: Node2D, prop_id: String)
 
@@ -44,7 +44,7 @@ const HUNGER_MAX := 80.0
 const FOOD_WANT := 2 # it goes looking for food when it carries fewer
 const SIGHT := 300.0 # it attacks enemies this close
 const FIGHT_REACH := 30.0
-const FEAR_RANGE := 150.0 # wolves / skeletons this close make it run
+const FEAR_RANGE := 150.0 # skeletons this close make it run
 const MAX_HOUSES := {"villager": 6, "goblin": 4}
 const REGEN_EVERY := 12.0
 ## Edible items, most liked first. The vegetables (everything after berries) are also what it plants.
@@ -148,14 +148,13 @@ func hit() -> bool:
 	return true
 
 
-## Hit by someone. The player costs its faction goodwill, the other faction gets fought back, anything else
-## (wolves, skeletons) is run from for a few seconds.
+## Hit by someone. The player costs its faction goodwill; the other faction, wolves and skeletons get fought back.
 func attacked_by(attacker: Node2D) -> void:
 	last_attacker = attacker
 	if attacker.is_in_group("player"):
 		world.relations.offend(faction)
-	elif attacker.is_in_group("folk"):
-		if task != Task.FIGHT:
+	elif attacker.is_in_group("folk") or attacker.is_in_group("wolves") or attacker.is_in_group("skeletons"):
+		if task != Task.FIGHT: # the other faction, a wolf or a skeleton: it hits back
 			_begin_fight(attacker)
 	else:
 		flee_from = attacker
@@ -641,7 +640,7 @@ func _target_ok() -> bool:
 func _threat() -> Node2D:
 	var best: Node2D = null
 	var best_d := FEAR_RANGE * FEAR_RANGE
-	for g in ["wolves", "skeletons"]:
+	for g in ["skeletons"]: # wolves don't scare it: it fights them when they attack
 		for n in get_tree().get_nodes_in_group(g):
 			var sq := position.distance_squared_to(n.position)
 			if sq < best_d:
