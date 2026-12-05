@@ -6,14 +6,17 @@ extends Sprite2D
 ## build a farm (once a house stands) or a house (logs + rocks it gathered), alternating, up to a limit.
 ## Chests of its own faction are a source of logs, rocks, food... like trees, boulders and plants are.
 ## Every target can only be worked on by a few at a time (LIMITS), so the NPCs spread out over the tasks.
-## Goblins do the same but build tents (no farms), are squishier, and build and reproduce faster. Villagers and goblins attack each other on sight (agents and
+## Goblins do the same but build tents (no farms), are squishier, and build and reproduce faster.
+## Every NPC belongs to a village (its faction, see main.gd): villages leave each other alone until one reaches
+## SCOUT_POP people and sends a party of scouts across the map. Scouts that find another village attack it; the
+## ones still alive when PARTY_TIME is up found a village of their own. Everyone defends against attackers. Villagers and goblins attack each other on sight (agents and
 ## buildings); the player is only attacked by a faction that is hostile to them (see relations.gd).
-## It carries what it gathers in `stock` and drops it when it dies. It doesn't fear wolves (it fights them when they attack) but runs from skeletons.
+## It carries what it gathers in `stock` and drops it when it dies. It isn't afraid of wolves or skeletons: it fights them when they attack.
 
 signal died(villager: Node2D, prop_id: String)
 
 
-enum Task { IDLE, WALK, EAT, CHOP, MINE, HUNT, FORAGE, PICKUP, BUILD, PLANT, FLEE, FIGHT, WITHDRAW, DEPOSIT, BURY }
+enum Task { IDLE, WALK, EAT, CHOP, MINE, HUNT, FORAGE, PICKUP, BUILD, PLANT, FLEE, FIGHT, WITHDRAW, DEPOSIT, BURY, SCOUT }
 
 const SHEETS := {"villager": preload("res://assets/villager.png"), "goblin": preload("res://assets/goblin.png")}
 const Health := preload("res://health.gd")
@@ -31,6 +34,7 @@ const FOOD_KEEP := 3
 const STORE_MIN := 4 # it goes to a chest when carrying this many surplus items
 const MAX_CHESTS := 3
 const PICKUP_RANGE := 500.0
+const SCOUT_SIGHT := 450.0 # scouts spot other villages this far away
 const CEMETERY_MIN := 700.0 # cemeteries are marked out this far from the homes
 const CEMETERY_MAX := 1000.0
 
@@ -46,7 +50,6 @@ const HUNGER_MAX := 80.0
 const FOOD_WANT := 2 # it goes looking for food when it carries fewer
 const SIGHT := 300.0 # it attacks enemies this close
 const FIGHT_REACH := 30.0
-const FEAR_RANGE := 150.0 # skeletons this close make it run
 const MAX_HOUSES := {"villager": 6, "goblin": 4}
 const REGEN_EVERY := 12.0
 ## Edible items, most liked first. The vegetables (everything after berries) are also what it plants.
@@ -56,14 +59,16 @@ const LABELS := {
 	Task.IDLE: "resting", Task.WALK: "wandering", Task.EAT: "eating", Task.CHOP: "chopping wood",
 	Task.MINE: "breaking rocks", Task.HUNT: "hunting", Task.FORAGE: "foraging", Task.PICKUP: "gathering",
 	Task.BUILD: "building", Task.PLANT: "planting", Task.FLEE: "running away", Task.FIGHT: "fighting",
-	Task.WITHDRAW: "fetching supplies", Task.DEPOSIT: "storing goods", Task.BURY: "burying bones",
+	Task.WITHDRAW: "fetching supplies", Task.DEPOSIT: "storing goods", Task.BURY: "burying bones", Task.SCOUT: "scouting",
 }
 
 var world: Node2D # main: finds build spots, adds houses and farms
 var world_rect := Rect2(-1e9, -1e9, 2e9, 2e9)
 var faction := "villager"
 var home_group := "houses" # where its faction lives: houses or tents
-var enemy_faction := "goblin"
+var village := 0 # which village (faction) it belongs to
+var party := -1 # the scout party it is in (-1: none)
+var scout_off := Vector2.from_angle(randf() * TAU) * randf_range(10.0, 50.0)
 var diet := "" # not fed by the player
 var stock := {} # item id -> count carried
 var max_hp := 6
@@ -96,9 +101,10 @@ func _init() -> void:
 	add_to_group("living")
 
 
-func setup(f: String) -> void:
+func setup(f: String, v: int) -> void:
 	faction = f
-	enemy_faction = "goblin" if f == "villager" else "villager"
+	village = v
+	add_to_group("v%d" % v)
 	home_group = "houses" if f == "villager" else "tents"
 	texture = SHEETS[f]
 	add_to_group(f + "s")
@@ -119,9 +125,9 @@ func tooltip_title() -> String:
 	var extra := ""
 	if hunger_left <= 0.0:
 		extra += ", hungry"
-	if world.relations.hostile(faction):
+	if world.relations.hostile(village):
 		extra += ", hostile to you"
-	return "%s (%s, %s%s)" % [faction.capitalize(), Health.label(hp, max_hp), what, extra]
+	return "%s of village %d (%s, %s%s)" % [faction.capitalize(), village + 1, Health.label(hp, max_hp), what, extra]
 
 
 func hover_contains(p: Vector2) -> bool:
@@ -143,7 +149,7 @@ func hit() -> bool:
 		return false
 	cleared = true
 	_release()
-	for g in ["folk", faction + "s", "animals", "living"]:
+	for g in ["folk", faction + "s", "v%d" % village, "animals", "living"]:
 		remove_from_group(g)
 	died.emit(self, faction)
 	queue_free()
@@ -154,9 +160,13 @@ func hit() -> bool:
 func attacked_by(attacker: Node2D) -> void:
 	last_attacker = attacker
 	if attacker.is_in_group("player"):
-		world.relations.offend(faction)
+		world.relations.offend(village)
 	elif attacker.is_in_group("folk") or attacker.is_in_group("wolves") or attacker.is_in_group("skeletons"):
-		if task != Task.FIGHT: # the other faction, a wolf or a skeleton: it hits back
+		if attacker.is_in_group("folk"):
+			if party != -1:
+				world.alert_party(party, attacker.position) # scouts that are attacked know where to look
+			world.defend_village(village, attacker, position)
+		if task != Task.FIGHT: # another village, a wolf or a skeleton: it hits back
 			_begin_fight(attacker)
 	else:
 		flee_from = attacker
@@ -250,16 +260,52 @@ func _wander() -> void:
 	target = null
 
 
+## The buildings of `group` that belong to its village.
+func _mine(group: String) -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	for n in get_tree().get_nodes_in_group(group):
+		if n.village == village:
+			out.append(n)
+	return out
+
+
 ## The spot of a random finished house (or INF if there is none yet).
 func _village_center() -> Vector2:
 	var built: Array[Node2D] = []
-	for h in get_tree().get_nodes_in_group(home_group):
+	for h in _mine(home_group):
 		if h.is_built():
 			built.append(h)
 	return built.pick_random().position if not built.is_empty() else Vector2.INF
 
 
+## Heads for the party's current waypoint.
+func scout() -> void:
+	_release()
+	task = Task.SCOUT
+	target = null
+
+
+## Joins a scout party: leaves whatever it was doing and goes scouting.
+func join_party(id: int) -> void:
+	if (task == Task.PLANT or task == Task.BURY) and is_instance_valid(target):
+		target.claims[cell] = null
+	party = id
+	scout()
+
+
+## The party settles: the NPC now belongs to a new village (a new faction).
+func change_village(v: int) -> void:
+	remove_from_group("v%d" % village)
+	village = v
+	add_to_group("v%d" % v)
+	party = -1
+	_rest(0.3)
+
+
 func _decide() -> void:
+	if party != -1:
+		scout()
+		return
 	var hungry := hunger_left <= 0.0
 	if hungry and _food_count() > 0:
 		_start(Task.EAT)
@@ -328,8 +374,8 @@ func _seek_food() -> bool:
 ## A house, farm or chest of its faction that fewer than 2 are building: lend a hand.
 func _claim_site() -> bool:
 	for group in [home_group, "farms", "chests"]:
-		for s in get_tree().get_nodes_in_group(group):
-			if s.faction == faction and not s.is_built() and _open(s, Task.BUILD):
+		for s in _mine(group):
+			if not s.is_built() and _open(s, Task.BUILD):
 				_start(Task.BUILD, s)
 				return true
 	return false
@@ -367,9 +413,9 @@ func _surplus() -> Dictionary:
 ## has room for it, or null.
 func _chest_with(items: Array, max_sq: float) -> Node2D:
 	var best: Node2D = null
-	for c in get_tree().get_nodes_in_group("chests"):
+	for c in _mine("chests"):
 		var sq := position.distance_squared_to(c.position)
-		if sq < max_sq and c.faction == faction and c.is_built() and _first_in(c, items) != "" and _open(c, Task.WITHDRAW):
+		if sq < max_sq and c.is_built() and _first_in(c, items) != "" and _open(c, Task.WITHDRAW):
 			max_sq = sq
 			best = c
 	return best
@@ -395,10 +441,7 @@ func _fetch(chest: Node2D, item: String, n: int) -> bool:
 func _plan_bury() -> bool:
 	if stock.get("bone", 0) <= 0:
 		return false
-	var cems: Array[Node2D] = []
-	for c in get_tree().get_nodes_in_group("cemeteries"):
-		if c.faction == faction:
-			cems.append(c)
+	var cems: Array[Node2D] = _mine("cemeteries")
 	for c in cems:
 		for i in Cemetery.CELLS:
 			if c.cell_free(i, self):
@@ -414,7 +457,7 @@ func _plan_bury() -> bool:
 	var p: Vector2 = world.find_build_spot(near, CEMETERY_MIN, CEMETERY_MAX, 120.0)
 	if p == Vector2.INF:
 		return false
-	var cem: Node2D = world.add_cemetery(p, faction)
+	var cem: Node2D = world.add_cemetery(p, village)
 	cem.claims[0] = self
 	cell = 0
 	_start(Task.BURY, cem)
@@ -429,10 +472,7 @@ func _plan_store() -> bool:
 		total += s[item]
 	if total < STORE_MIN:
 		return false
-	var chests: Array[Node2D] = []
-	for c in get_tree().get_nodes_in_group("chests"):
-		if c.faction == faction:
-			chests.append(c)
+	var chests: Array[Node2D] = _mine("chests")
 	var best: Node2D = null
 	var best_d := INF
 	for c in chests:
@@ -443,14 +483,14 @@ func _plan_store() -> bool:
 	if best != null:
 		_start(Task.DEPOSIT, best)
 		return true
-	if _village_center() == Vector2.INF or chests.size() >= mini(MAX_CHESTS, 1 + get_tree().get_nodes_in_group(home_group).size() / 2):
+	if _village_center() == Vector2.INF or chests.size() >= mini(MAX_CHESTS, 1 + _mine(home_group).size() / 2):
 		return false
 	return _build_or_gather("chest", Chest.COST)
 
 
 ## Harvests a ripe crop on a farm.
 func _harvest_farm() -> bool:
-	for f in get_tree().get_nodes_in_group("farms"):
+	for f in _mine("farms"):
 		for pl in f.plants:
 			if is_instance_valid(pl) and pl.is_ripe() and not pl.cleared:
 				_start(Task.FORAGE, pl)
@@ -461,7 +501,7 @@ func _harvest_farm() -> bool:
 ## Plants a vegetable it carries in an empty cell of a finished farm.
 func _plan_plant() -> bool:
 	var no_seed := _seed_veg() == ""
-	for f in get_tree().get_nodes_in_group("farms"):
+	for f in _mine("farms"):
 		if not f.is_built():
 			continue
 		for i in Farm.CELLS:
@@ -479,10 +519,10 @@ func _plan_plant() -> bool:
 ## Villagers: houses and farms alternate (a farm once a house stands, then another house, and so on).
 ## Goblins just keep building tents.
 func _plan_build() -> bool:
-	var homes := get_tree().get_nodes_in_group(home_group)
+	var homes := _mine(home_group)
 	if faction == "goblin":
 		return homes.size() < MAX_HOUSES[faction] and _build_or_gather("home", House.COSTS[faction])
-	var farms := get_tree().get_nodes_in_group("farms")
+	var farms := _mine("farms")
 	var built := 0
 	for h in homes:
 		if h.is_built():
@@ -507,11 +547,11 @@ func _build_or_gather(kind: String, cost: Dictionary) -> bool:
 		var site: Node2D
 		match kind:
 			"home":
-				site = world.add_home(p, faction)
+				site = world.add_home(p, faction, village)
 			"farm":
-				site = world.add_farm(p)
+				site = world.add_farm(p, village)
 			_:
-				site = world.add_chest(p, faction)
+				site = world.add_chest(p, village)
 		_start(Task.BUILD, site)
 		return true
 	for item in cost:
@@ -553,31 +593,32 @@ func _gather(item: String, n := 1) -> bool:
 
 # --- fighting --------------------------------------------------------------------------------------
 
-## The nearest enemy to attack: the other faction's agents (and the player, if the faction is hostile to them),
-## else the other faction's buildings. Null if none is in sight.
+## The nearest enemy to attack: only scouts go after other villages (their agents first, then buildings); any NPC
+## attacks the player when its village is hostile to them. Null if none is in sight.
 func _find_enemy() -> Node2D:
 	var best: Node2D = null
 	var best_d := SIGHT * SIGHT
-	for n in get_tree().get_nodes_in_group(enemy_faction + "s"):
-		var sq := position.distance_squared_to(n.position)
-		if sq < best_d and not n.cleared and _open(n, Task.FIGHT):
-			best_d = sq
-			best = n
+	if party != -1:
+		var scout_sq := SCOUT_SIGHT * SCOUT_SIGHT
+		best_d = scout_sq
+		for n in get_tree().get_nodes_in_group("folk"):
+			var sq := position.distance_squared_to(n.position)
+			if sq < best_d and n.village != village and not n.cleared and _open(n, Task.FIGHT):
+				best_d = sq
+				best = n
+		if best == null:
+			for b in get_tree().get_nodes_in_group("buildings"):
+				var sq := position.distance_squared_to(b.position)
+				if sq < best_d and b.village != village and not b.cleared and _open(b, Task.FIGHT):
+					best_d = sq
+					best = b
+		if best != null:
+			return best
 	var pl: Node2D = world.player
-	if world.relations.hostile(faction) and not pl.dead:
-		var sq := position.distance_squared_to(pl.position)
-		if sq < best_d or (best == null and sq < SIGHT * SIGHT * 2.0):
-			best = pl
-	if best != null:
-		return best
-	for b in get_tree().get_nodes_in_group("buildings"):
-		if b.faction == faction or b.cleared:
-			continue
-		var sq := position.distance_squared_to(b.position)
-		if sq < best_d and _open(b, Task.FIGHT):
-			best_d = sq
-			best = b
-	return best
+	if world.relations.hostile(village) and not pl.dead:
+		if position.distance_squared_to(pl.position) < SIGHT * SIGHT * 2.0:
+			return pl
+	return null
 
 
 func _begin_fight(e: Node2D) -> void:
@@ -590,7 +631,7 @@ func _enemy_ok() -> bool:
 	if not is_instance_valid(target) or target.is_queued_for_deletion():
 		return false
 	if target.is_in_group("player"):
-		return not target.dead and world.relations.hostile(faction)
+		return not target.dead and world.relations.hostile(village)
 	return not target.cleared
 
 
@@ -639,18 +680,6 @@ func _target_ok() -> bool:
 	return false
 
 
-func _threat() -> Node2D:
-	var best: Node2D = null
-	var best_d := FEAR_RANGE * FEAR_RANGE
-	for g in ["skeletons"]: # wolves don't scare it: it fights them when they attack
-		for n in get_tree().get_nodes_in_group(g):
-			var sq := position.distance_squared_to(n.position)
-			if sq < best_d:
-				best_d = sq
-				best = n
-	return best
-
-
 func _step_to(p: Vector2, speed: float, delta: float) -> bool:
 	var to := p - position
 	if to.length() <= speed * delta:
@@ -678,11 +707,9 @@ func _process(delta: float) -> void:
 		if task != Task.FIGHT and task != Task.FLEE and task != Task.EAT:
 			var enemy := _find_enemy()
 			if enemy != null:
+				if party != -1 and not enemy.is_in_group("player"):
+					world.alert_party(party, enemy.position) # found another village: the whole party attacks
 				_begin_fight(enemy)
-	var threat: Node2D = _threat()
-	if threat != null:
-		flee_from = threat
-		flee_left = maxf(flee_left, 1.5)
 	if flee_left > 0.0 and is_instance_valid(flee_from):
 		if task != Task.FLEE:
 			_release()
@@ -705,6 +732,13 @@ func _process(delta: float) -> void:
 			_step_to(position + away * 100.0, FLEE_SPEED, delta)
 		Task.FIGHT:
 			moving = _fight(delta)
+		Task.SCOUT:
+			moving = true
+			if not world.parties.has(party):
+				party = -1
+				_rest(0.2)
+			elif _step_to(world.party_dest(party) + scout_off, SPEED, delta):
+				world.party_arrived(party)
 		Task.EAT:
 			work_left -= delta
 			if work_left <= 0.0:

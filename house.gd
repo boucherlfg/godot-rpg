@@ -12,7 +12,8 @@ const WORK := {"villager": 8.0, "goblin": 6.0}
 const HP := {"villager": 10, "goblin": 6}
 const NAMES := {"villager": "House", "goblin": "Tent"}
 
-var faction := "villager"
+var faction := "villager" # the species: decides the look
+var village := 0 # the village that owns it
 var work := 0.0
 var work_needed := 8.0
 var hp := 10
@@ -20,8 +21,9 @@ var cleared := false # destroyed
 var builder: Node = null # the villager working on it (null / freed: any of the faction may take over)
 
 
-func setup(f: String) -> void:
+func setup(f: String, v: int) -> void:
 	faction = f
+	village = v
 	texture = TEXTURES[f]
 	work_needed = WORK[f]
 	hp = HP[f]
@@ -69,7 +71,9 @@ func hit() -> bool:
 
 func attacked_by(attacker: Node2D) -> void:
 	if attacker.is_in_group("player"):
-		get_parent().relations.offend(faction)
+		get_parent().relations.offend(village)
+	elif attacker.is_in_group("folk"):
+		get_parent().defend_village(village, attacker, position)
 
 
 func tooltip_title() -> String:

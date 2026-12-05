@@ -64,7 +64,13 @@ const BUSH_SCALE := 2.0 # 32x24 art, same pixel size as the trees
 # Villagers (see villager.gd) build houses and farms; each finished house lets the village grow to 2 villagers per house.
 const VILLAGER_START := 3
 const GOBLIN_START := 3
-const MAX_VILLAGERS := 8 # per faction (villagers, goblins)
+const MAX_VILLAGERS := 14 # per village
+# A village with SCOUT_POP people sends SCOUT_PARTY of them to scout the map. Scouts attack the villages they find;
+# the survivors found a new village after PARTY_TIME seconds. A village sends the next party SCOUT_COOLDOWN later.
+const SCOUT_POP := 10
+const SCOUT_PARTY := 5
+const PARTY_TIME := 120.0
+const SCOUT_COOLDOWN := 240.0
 const VILLAGE_DIST_MIN := 1000.0 # villagers start this far from the shrine
 const VILLAGE_DIST_MAX := 1300.0
 const GOBLIN_CAMP_DIST := 1700.0 # goblins start this far from the shrine
@@ -113,7 +119,13 @@ var sprout_left := randf_range(SPROUT_MIN, SPROUT_MAX)
 var boulder_left := randf_range(BOULDER_SPAWN_MIN, BOULDER_SPAWN_MAX)
 var bush_left := randf_range(BUSH_SPAWN_MIN, BUSH_SPAWN_MAX)
 var wild_left := randf_range(WILD_SPAWN_MIN, WILD_SPAWN_MAX)
-var move_in_left := {"villager": randf_range(MOVE_IN_MIN, MOVE_IN_MAX), "goblin": randf_range(MOVE_IN_MIN, MOVE_IN_MAX) * 0.5}
+var next_village := 0
+var village_species := {} # village id -> "villager" / "goblin"
+var move_in_left := {} # village id -> seconds until the next newcomer
+var scout_cd := {} # village id -> seconds until it may send scouts again
+var scout_check_left := 5.0
+var parties := {} # party id -> {"village", "species", "left", "alerted", "dest", "members"}
+var next_party := 0
 var occupied := {} # spatial hash: Vector2i cell -> Array of reserved spots (trees and boulders)
 var player: Node2D
 var marker_pos := Vector2.ZERO
@@ -618,18 +630,29 @@ func _spawn_folk(spawn: Vector2) -> void:
 			break
 	for faction in ["villager", "goblin"]:
 		var at := village if faction == "villager" else camp
+		var vid := new_village(faction)
 		for i in (VILLAGER_START if faction == "villager" else GOBLIN_START):
 			for attempt in 40:
 				var p := at + Vector2(randf_range(-50, 50), randf_range(-50, 50))
 				if rect.has_point(p) and _is_free(p, 24.0):
-					_add_folk(p, faction)
+					_add_folk(p, faction, vid, true)
 					break
 
 
-func _add_folk(p: Vector2, faction: String) -> Node2D:
+## A new village (faction) of the species; returns its id.
+func new_village(species: String) -> int:
+	var id := next_village
+	next_village += 1
+	village_species[id] = species
+	scout_cd[id] = SCOUT_COOLDOWN * 0.5
+	move_in_left[id] = randf_range(MOVE_IN_MIN, MOVE_IN_MAX) * MOVE_IN_SCALE[species]
+	return id
+
+
+func _add_folk(p: Vector2, faction: String, village: int, supplies := false) -> Node2D:
 	var v := VillagerScript.new()
-	v.setup(faction)
-	if faction == "villager": # settlers arrive with some building materials
+	v.setup(faction, village)
+	if supplies and faction == "villager": # the first settlers arrive with some building materials
 		v.stock = {"log": 4, "rock": 3}
 	v.world = self
 	v.world_rect = Rect2(Vector2.ZERO, WORLD_SIZE).grow(-24.0)
@@ -654,9 +677,9 @@ func find_build_spot(near: Vector2, min_r: float, max_r: float, spacing: float) 
 
 
 ## A house (villagers) or tent (goblins) site at p.
-func add_home(p: Vector2, faction: String) -> Node2D:
+func add_home(p: Vector2, faction: String, village: int) -> Node2D:
 	var house := HouseScript.new()
-	house.setup(faction)
+	house.setup(faction, village)
 	house.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	house.scale = Vector2(HOUSE_SCALE, HOUSE_SCALE)
 	house.offset = Vector2(0, -12) # 24px-tall art, bottom edge on the node origin
@@ -668,9 +691,9 @@ func add_home(p: Vector2, faction: String) -> Node2D:
 	return house
 
 
-func add_chest(p: Vector2, faction: String) -> Node2D:
+func add_chest(p: Vector2, village: int) -> Node2D:
 	var chest := ChestScript.new()
-	chest.setup(faction)
+	chest.setup(village)
 	chest.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	chest.scale = Vector2(3, 3)
 	chest.offset = Vector2(0, -8) # 16px art, bottom edge on the node origin
@@ -682,9 +705,9 @@ func add_chest(p: Vector2, faction: String) -> Node2D:
 
 
 ## A cemetery zone of the faction at p.
-func add_cemetery(p: Vector2, faction: String) -> Node2D:
+func add_cemetery(p: Vector2, village: int) -> Node2D:
 	var cem := CemeteryScript.new()
-	cem.faction = faction
+	cem.village = village
 	cem.position = (p / GRAVE_GRID).round() * GRAVE_GRID # so its plots lie on the grave grid
 	_reserve(cem.position)
 	add_child(cem)
@@ -698,8 +721,9 @@ func bury_bone(p: Vector2) -> Node2D:
 	return _add_grave(p, true)
 
 
-func add_farm(p: Vector2) -> Node2D:
+func add_farm(p: Vector2, village: int) -> Node2D:
 	var farm := FarmScript.new()
+	farm.village = village
 	farm.position = p
 	farm.destroyed.connect(_on_building_destroyed)
 	_reserve(p)
@@ -732,19 +756,105 @@ func _on_building_destroyed(b: Node2D) -> void:
 			_unreserve(b.cell_pos(i))
 
 
-func _built_homes(faction: String) -> Array[Node2D]:
+func _built_homes(village: int) -> Array[Node2D]:
 	var out: Array[Node2D] = []
-	for h in get_tree().get_nodes_in_group("houses" if faction == "villager" else "tents"):
-		if h.is_built():
+	for h in get_tree().get_nodes_in_group("houses" if village_species[village] == "villager" else "tents"):
+		if h.village == village and h.is_built():
 			out.append(h)
 	return out
 
 
-## A newcomer settles at a home of the faction, if the homes have room (2 villagers or 3 goblins each).
-func _move_in(at: Vector2, faction: String) -> void:
-	var count := get_tree().get_nodes_in_group(faction + "s").size()
-	if count < MAX_VILLAGERS and count < HOME_ROOM[faction] * _built_homes(faction).size():
-		_add_folk(at + Vector2(randf_range(-20, 20), 20), faction)
+## A newcomer settles at a home of the village, if the homes have room (2 villagers or 4 goblins each).
+func _move_in(at: Vector2, village: int) -> void:
+	var species: String = village_species[village]
+	var count := get_tree().get_nodes_in_group("v%d" % village).size()
+	if count < MAX_VILLAGERS and count < HOME_ROOM[species] * _built_homes(village).size():
+		_add_folk(at + Vector2(randf_range(-20, 20), 20), species, village)
+
+
+# --- scouting parties ---------------------------------------------------------------------------------
+
+## A random waypoint inside the world, at least min_dist from `from`.
+func _far_point(from: Vector2, min_dist: float) -> Vector2:
+	var area := Rect2(300, 400, WORLD_SIZE.x - 600, WORLD_SIZE.y - 700)
+	var p := from
+	for i in 30:
+		p = Vector2(randf_range(area.position.x, area.end.x), randf_range(area.position.y, area.end.y))
+		if p.distance_to(from) >= min_dist:
+			break
+	return p
+
+
+## Every few seconds: villages that reached SCOUT_POP people send a party of SCOUT_PARTY of them scouting.
+func _check_scouts(delta: float) -> void:
+	scout_check_left -= delta
+	if scout_check_left > 0.0:
+		return
+	scout_check_left = 5.0
+	for v in village_species:
+		scout_cd[v] -= 5.0
+		var members := get_tree().get_nodes_in_group("v%d" % v)
+		if members.size() < SCOUT_POP or scout_cd[v] > 0.0:
+			continue
+		var ready := members.filter(func(m): return m.party == -1 and m.task != m.Task.FIGHT and m.task != m.Task.FLEE)
+		if ready.size() < SCOUT_PARTY:
+			continue
+		ready.shuffle()
+		scout_cd[v] = SCOUT_COOLDOWN
+		var id := next_party
+		next_party += 1
+		var party := {"village": v, "species": village_species[v], "left": PARTY_TIME, "alerted": false,
+				"dest": _far_point(ready[0].position, 1500.0), "members": []}
+		parties[id] = party
+		for i in SCOUT_PARTY:
+			party["members"].append(ready[i])
+			ready[i].join_party(id)
+
+
+func party_dest(id: int) -> Vector2:
+	return parties[id]["dest"]
+
+
+func party_alerted(id: int) -> bool:
+	return parties[id]["alerted"]
+
+
+## The party found another village at `at`: from now on it attacks (they all head there).
+func alert_party(id: int, at: Vector2) -> void:
+	if parties.has(id):
+		parties[id]["alerted"] = true
+		parties[id]["dest"] = at
+
+
+## A member reached the waypoint: the party moves on (an alerted one sweeps around where it found the enemy).
+func party_arrived(id: int) -> void:
+	var party: Dictionary = parties[id]
+	if party["alerted"]:
+		party["dest"] = party["dest"] + Vector2(randf_range(-250, 250), randf_range(-250, 250))
+	else:
+		party["dest"] = _far_point(party["dest"], 1200.0)
+
+
+func _update_parties(delta: float) -> void:
+	for id in parties.keys():
+		var party: Dictionary = parties[id]
+		party["members"] = party["members"].filter(func(m): return is_instance_valid(m) and not m.cleared and m.party == id)
+		if party["members"].is_empty():
+			parties.erase(id)
+			continue
+		party["left"] -= delta
+		if party["left"] <= 0.0: # still alive: they found a village of their own
+			var v := new_village(party["species"])
+			for m in party["members"]:
+				m.change_village(v)
+			parties.erase(id)
+
+
+## A building or member of `village` was attacked: its people nearby fight the attacker.
+func defend_village(village: int, attacker: Node2D, at: Vector2) -> void:
+	for m in get_tree().get_nodes_in_group("v%d" % village):
+		if m != attacker and m.task != m.Task.FIGHT and m.position.distance_squared_to(at) < 400.0 * 400.0:
+			m._begin_fight(attacker)
 
 
 func _on_target_set(pos: Vector2) -> void:
@@ -770,13 +880,15 @@ func _process(delta: float) -> void:
 	if wild_left <= 0.0:
 		wild_left = randf_range(WILD_SPAWN_MIN, WILD_SPAWN_MAX)
 		_spawn_wild_plant()
-	for faction in move_in_left:
-		move_in_left[faction] -= delta
-		if move_in_left[faction] <= 0.0:
-			move_in_left[faction] = randf_range(MOVE_IN_MIN, MOVE_IN_MAX) * MOVE_IN_SCALE[faction]
-			var homes := _built_homes(faction)
+	for v in move_in_left.keys():
+		move_in_left[v] -= delta
+		if move_in_left[v] <= 0.0:
+			move_in_left[v] = randf_range(MOVE_IN_MIN, MOVE_IN_MAX) * MOVE_IN_SCALE[village_species[v]]
+			var homes := _built_homes(v)
 			if not homes.is_empty():
-				_move_in(homes.pick_random().position, faction)
+				_move_in(homes.pick_random().position, v)
+	_check_scouts(delta)
+	_update_parties(delta)
 	shed_check_left -= delta
 	if shed_check_left <= 0.0:
 		shed_check_left = SHED_CHECK_EVERY

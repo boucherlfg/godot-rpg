@@ -11,7 +11,7 @@ const WORK_NEEDED := 4.0
 const CELLS := 4
 const SOIL := Rect2(-58, -46, 116, 108)
 
-var faction := "villager"
+var village := 0
 var hp := HP
 var cleared := false # destroyed
 var work := 0.0
@@ -78,6 +78,11 @@ func draw_soil(c: CanvasItem) -> void:
 	while y < r.end.y - 4.0:
 		c.draw_line(Vector2(r.position.x + 5, y), Vector2(r.end.x - 5, y), Color(0.27, 0.17, 0.1, a), 3.0)
 		y += 13.0
+
+
+func attacked_by(attacker: Node2D) -> void:
+	if attacker.is_in_group("folk"):
+		get_parent().defend_village(village, attacker, position)
 
 
 func contains_point(_p: Vector2) -> bool:

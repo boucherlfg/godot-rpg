@@ -5,7 +5,7 @@ extends Node2D
 const COLS := 3
 const CELLS := 6
 
-var faction := "villager"
+var village := 0
 var plots: Array = [null, null, null, null, null, null] # the grave in each plot
 var claims: Array = [null, null, null, null, null, null] # who is on the way to bury in each plot
 

@@ -10,15 +10,15 @@ const COST := {"log": 3}
 const WORK_NEEDED := 3.0
 const HP := 5
 
-var faction := "villager"
+var village := 0
 var items := {} # item id -> count
 var work := 0.0
 var hp := HP
 var cleared := false
 
 
-func setup(f: String) -> void:
-	faction = f
+func setup(v: int) -> void:
+	village = v
 	texture = TEX
 	modulate = Color(0.8, 0.9, 1.0, 0.35)
 	add_to_group("chests")
@@ -69,7 +69,9 @@ func hit() -> bool:
 
 func attacked_by(attacker: Node2D) -> void:
 	if attacker.is_in_group("player"):
-		get_parent().relations.offend(faction)
+		get_parent().relations.offend(village)
+	elif attacker.is_in_group("folk"):
+		get_parent().defend_village(village, attacker, position)
 
 
 func tooltip_title() -> String:
