@@ -658,7 +658,9 @@ func _on_animal_died(animal: Node2D, prop_id: String) -> void:
 	if animal.has_method("carried"): # a villager's belongings
 		var stock: Dictionary = animal.carried()
 		for item in stock:
-			_drop_items(animal.position, item, mini(stock[item], 6))
+			var n := randi_range(0, mini(stock[item], 6)) # only some of the loot is lost with them
+			if n > 0:
+				_drop_items(animal.position, item, n)
 
 
 func _add_bush(p: Vector2, stage: int) -> Node2D:

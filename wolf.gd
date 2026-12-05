@@ -110,10 +110,11 @@ func is_friendly() -> bool:
 	return friendly_left > 0.0 and is_instance_valid(friend)
 
 
-## Fed by `feeder`: friendly for FRIENDLY_TIME more seconds, and no longer hungry.
+## Fed by `feeder`: healed, friendly for FRIENDLY_TIME more seconds, and no longer hungry.
 func feed(feeder: Node2D) -> void:
 	friend = feeder
 	friendly_left += FRIENDLY_TIME
+	hp = mini(DATA.hit_points, hp + maxi(1, Data.item(feeder.attack_tool).heal)) # a good meal heals
 	hunger_left = randf_range(HUNGER_MIN, HUNGER_MAX)
 
 
