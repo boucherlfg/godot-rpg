@@ -71,6 +71,7 @@ const MAX_VILLAGERS := 14 # per village
 # the survivors found a new village after PARTY_TIME seconds. A village sends the next party SCOUT_COOLDOWN later.
 const SCOUT_POP := 10
 const SCOUT_PARTY := 5
+const SCOUT_SPACING := 160.0 # radius of the ring the scouts spread out on
 const PARTY_TIME := 120.0
 const SCOUT_COOLDOWN := 240.0
 const VILLAGE_DIST_MIN := 1000.0 # villagers start this far from the shrine
@@ -830,15 +831,9 @@ func _move_in(at: Vector2, village: int) -> void:
 
 # --- scouting parties ---------------------------------------------------------------------------------
 
-## A random waypoint inside the world, at least min_dist from `from`.
-func _far_point(from: Vector2, min_dist: float) -> Vector2:
-	var area := Rect2(300, 400, WORLD_SIZE.x - 600, WORLD_SIZE.y - 700)
-	var p := from
-	for i in 30:
-		p = Vector2(randf_range(area.position.x, area.end.x), randf_range(area.position.y, area.end.y))
-		if p.distance_to(from) >= min_dist:
-			break
-	return p
+## A random waypoint anywhere inside the world (no distance limit).
+func _scout_point() -> Vector2:
+	return Vector2(randf_range(300, WORLD_SIZE.x - 300), randf_range(400, WORLD_SIZE.y - 300))
 
 
 ## Every few seconds: villages that reached SCOUT_POP people send a party of SCOUT_PARTY of them scouting.
@@ -860,10 +855,12 @@ func _check_scouts(delta: float) -> void:
 		var id := next_party
 		next_party += 1
 		var party := {"village": v, "species": village_species[v], "left": PARTY_TIME, "alerted": false,
-				"dest": _far_point(ready[0].position, 1500.0), "members": []}
+				"dest": _scout_point(), "members": []}
 		parties[id] = party
-		for i in SCOUT_PARTY:
+		var spread := randf() * TAU
+		for i in SCOUT_PARTY: # they keep their distance: each walks to its own spot on a ring around the waypoint
 			party["members"].append(ready[i])
+			ready[i].scout_off = Vector2.from_angle(spread + TAU * i / SCOUT_PARTY) * SCOUT_SPACING
 			ready[i].join_party(id)
 
 
@@ -888,7 +885,7 @@ func party_arrived(id: int) -> void:
 	if party["alerted"]:
 		party["dest"] = party["dest"] + Vector2(randf_range(-250, 250), randf_range(-250, 250))
 	else:
-		party["dest"] = _far_point(party["dest"], 1200.0)
+		party["dest"] = _scout_point()
 
 
 func _update_parties(delta: float) -> void:
