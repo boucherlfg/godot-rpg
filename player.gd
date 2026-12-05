@@ -29,6 +29,8 @@ const Data := preload("res://data/data.gd")
 const PLANT_TIME := 0.5 # seconds to plant an acorn
 const PLANT_REACH := 48.0 # how close the player must stand to plant
 const PICKUP_RANGE := 24.0
+const BUILD_REACH := 80.0 # how close the player must be to help build
+const BUILD_STAND := 56.0 # where the player stands next to the site
 const MAGNET_RANGE := 80.0
 
 var inventory: Node
@@ -43,6 +45,7 @@ var target := Vector2.ZERO
 var moving := false
 var phase := 0.0
 
+var build_target: Node2D = null # an unfinished house, tent, farm or chest the player is helping to build
 var pickup_target: Node2D = null # the item the player right-clicked and is walking to
 var attack_target: Node2D = null # tree (with the axe) or boulder (with the pickaxe) being worked on
 var attack_tool := ""
@@ -94,6 +97,12 @@ func _set_target(p: Vector2) -> void:
 func _try_attack(p: Vector2) -> void:
 	if inventory == null:
 		return
+	var site := _find_site(p) # right-clicking a building site helps build it
+	if site != null:
+		_cancel_attack()
+		build_target = site
+		_approach_build()
+		return
 	var drop := _target_at(p, ["drops"]) # right-clicking an item picks it up
 	if drop != null:
 		_cancel_attack()
@@ -104,7 +113,7 @@ func _try_attack(p: Vector2) -> void:
 	var data: Resource = Data.item(tool) if tool != "" else null
 	if data != null and data.food != "":
 		var animal := _target_at(p, ["animals"])
-		if animal != null and animal.diet == data.food: # food it eats: feed it instead of fighting
+		if animal != null and (animal.diet == data.food or (data.heal > 0 and animal.is_in_group("folk"))): # food it eats: feed it instead of fighting
 			feeding = true
 			attack_target = animal
 			attack_tool = tool
@@ -173,6 +182,7 @@ func _approach_attack_target() -> void:
 
 
 func _cancel_attack() -> void:
+	build_target = null
 	pickup_target = null
 	feeding = false
 	planting = false
@@ -191,6 +201,29 @@ func _target_at(p: Vector2, groups: Array) -> Node2D:
 			if best == null or t.position.y > best.position.y:
 				best = t
 	return best
+
+
+## The unfinished building under the point, if any.
+func _find_site(p: Vector2) -> Node2D:
+	for b in get_tree().get_nodes_in_group("buildings"):
+		if b.has_method("is_built") and not b.is_built() and b.contains_point(p):
+			return b
+	return null
+
+
+func _approach_build() -> void:
+	var away := position - build_target.position
+	var dir := away.normalized() if away.length() > 0.001 else Vector2.DOWN
+	_set_target(build_target.position + dir * BUILD_STAND)
+
+
+## Works on the site this frame: its village warms up to the player meanwhile.
+func _help_build(delta: float) -> void:
+	build_target.add_work(delta)
+	world.relations.improve(build_target.village, delta * 3.0)
+	sprite.rotation = sin(Time.get_ticks_msec() * 0.02) * 0.15
+	if build_target.is_built():
+		_cancel_attack()
 
 
 ## Whether the item in hand is food of this kind ("plant", "meat"): animals don't fear someone offering it.
@@ -342,6 +375,14 @@ func _process(delta: float) -> void:
 			position += to.normalized() * step
 	position = position.clamp(world_rect.position, world_rect.end)
 	_pick_up_drops(delta)
+
+	if build_target != null and (not is_instance_valid(build_target) or build_target.cleared or build_target.is_built()):
+		build_target = null
+	if build_target != null and not moving:
+		if position.distance_to(build_target.position) <= BUILD_REACH:
+			_help_build(delta)
+			return
+		_approach_build() # got pushed away; walk back
 
 	if planting and not _holding_seed():
 		planting = false # switched items

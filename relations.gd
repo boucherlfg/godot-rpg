@@ -15,6 +15,11 @@ func offend(village: int) -> void:
 	value[village] = maxf(MIN, value.get(village, 0.0) - HIT_PENALTY)
 
 
+## The player did the village a favour (fed one of them, helped build): it warms up, up to neutral.
+func improve(village: int, amount: float) -> void:
+	value[village] = minf(0.0, value.get(village, 0.0) + amount)
+
+
 ## Everybody forgives (the player died).
 func reset() -> void:
 	for v in value:

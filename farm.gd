@@ -85,8 +85,8 @@ func attacked_by(attacker: Node2D) -> void:
 		get_parent().defend_village(village, attacker, position)
 
 
-func contains_point(_p: Vector2) -> bool:
-	return false # the player plants and walks on it; only the other faction wrecks it
+func contains_point(p: Vector2) -> bool:
+	return not cleared and not is_built() and hover_contains(p) # the player can help build it, then plants and walks on it
 
 
 func tooltip_title() -> String:

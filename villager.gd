@@ -157,6 +157,15 @@ func hit() -> bool:
 	return true
 
 
+## The player feeds it: it heals by what the food gives, loses its hunger, and its village warms up to the player.
+func feed(feeder: Node2D) -> void:
+	hp = mini(max_hp, hp + Data.item(feeder.attack_tool).heal)
+	hunger_left = randf_range(HUNGER_MIN, HUNGER_MAX)
+	world.relations.improve(village, 10.0)
+	modulate = Color(0.6, 1.0, 0.6)
+	create_tween().tween_property(self, "modulate", Color.WHITE, 0.4)
+
+
 ## Hit by someone. The player costs its faction goodwill; the other faction, wolves and skeletons get fought back.
 func attacked_by(attacker: Node2D) -> void:
 	last_attacker = attacker
