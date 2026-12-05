@@ -6,7 +6,7 @@ extends Sprite2D
 signal destroyed(chest: Node2D)
 
 const TEX: Texture2D = preload("res://assets/chest.png")
-const COST := {"log": 3}
+const COST := {"log": 5}
 const WORK_NEEDED := 3.0
 const HP := 5
 

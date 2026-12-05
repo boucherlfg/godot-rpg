@@ -7,7 +7,7 @@ signal finished(house: Node2D)
 signal destroyed(house: Node2D)
 
 const TEXTURES := {"villager": preload("res://assets/house.png"), "goblin": preload("res://assets/tent.png")}
-const COSTS := {"villager": {"log": 4, "rock": 3}, "goblin": {"log": 2, "branch": 3}}
+const COSTS := {"villager": {"log": 8, "rock": 6}, "goblin": {"log": 4, "branch": 6}}
 const WORK := {"villager": 8.0, "goblin": 6.0}
 const HP := {"villager": 10, "goblin": 6}
 const NAMES := {"villager": "House", "goblin": "Tent"}

@@ -5,7 +5,7 @@ extends Node2D
 
 signal destroyed(farm: Node2D)
 
-const COST := {"log": 2}
+const COST := {"log": 4}
 const HP := 6
 const WORK_NEEDED := 4.0
 const CELLS := 4
