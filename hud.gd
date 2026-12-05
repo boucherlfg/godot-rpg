@@ -12,6 +12,7 @@ signal drop_requested(slot: int, screen_pos: Vector2) # an item was dragged out 
 const DRAG_START := 6.0 # pixels the mouse must move before a press becomes a drag
 
 var inventory: Node
+var panel: Control # the crafting window (optional): stacks can be dragged into its input slots
 var icons: Texture2D = preload("res://assets/items.png")
 var press_slot := -1 # slot the left button went down on
 var press_pos := Vector2.ZERO
@@ -82,6 +83,8 @@ func _finish_drag(screen_pos: Vector2) -> void:
 	if target >= 0:
 		inventory.move(drag_from, target)
 		inventory.selected = target
+	elif panel != null and panel.visible and panel.contains(screen_pos):
+		panel.drop_from_inventory(drag_from, screen_pos)
 	elif not contains(screen_pos):
 		drop_requested.emit(drag_from, screen_pos)
 

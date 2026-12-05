@@ -86,6 +86,7 @@ const SHED_CHECK_EVERY := 0.25
 const Data := preload("res://data/data.gd")
 
 var inventory: Node
+var crafting: Node
 var clock := 0.0
 var shed_check_left := 0.0
 var sprout_left := randf_range(SPROUT_MIN, SPROUT_MAX)
@@ -102,6 +103,8 @@ func _ready() -> void:
 	y_sort_enabled = true # trees and player overlap correctly by depth
 	inventory = preload("res://inventory.gd").new()
 	add_child(inventory)
+	crafting = preload("res://crafting.gd").new()
+	add_child(crafting)
 
 	player = $Player
 	player.position = WORLD_SIZE / 2.0
@@ -119,6 +122,12 @@ func _ready() -> void:
 	var hud: Control = preload("res://hud.gd").new()
 	hud.inventory = inventory
 	layer.add_child(hud)
+	var craft_panel: Control = preload("res://crafting_panel.gd").new()
+	craft_panel.crafting = crafting
+	craft_panel.inventory = inventory
+	craft_panel.hud = hud
+	hud.panel = craft_panel
+	layer.add_child(craft_panel) # after the hud: it positions itself from the bar
 	var health_hud: Control = preload("res://health_hud.gd").new()
 	health_hud.player = player
 	layer.add_child(health_hud)
@@ -130,6 +139,7 @@ func _ready() -> void:
 	tip.world = self
 	tip.hud = hud
 	tip.inventory = inventory
+	tip.panel = craft_panel
 	layer.add_child(tip) # after the hud, so it draws on top
 	var start_menu: Control = preload("res://start_menu.gd").new()
 	start_menu.spawned.connect(player.respawn) # the player appears at the shrine
