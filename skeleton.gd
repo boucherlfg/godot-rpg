@@ -2,13 +2,13 @@ extends Sprite2D
 ## A skeleton that climbs out of a grave. It stands around its grave and attacks anything living (except other
 ## skeletons) that comes within GUARD_RANGE of the tomb, chasing it until it dies or gets beyond LEASH from the
 ## grave, then goes back. It also fights back against whatever hits it. Dies after hit_points hits and drops
-## what data/props/skeleton.tres says. When the graves around its spot are full (see main.gd grave_room), it
-## carries the bone off to a new spot far from them and buries it there.
+## what data/props/skeleton.tres says. When there are already too many graves around (see main.gd grave_room)
+## it leaves the bones alone.
 
 signal died(skeleton: Node2D, prop_id: String)
 signal buried(pos: Vector2) # it buried a bone here: a new grave
 
-enum State { IDLE, WALK, CHASE, FETCH, BURY, CARRY }
+enum State { IDLE, WALK, CHASE, FETCH, BURY }
 
 const SHEET: Texture2D = preload("res://assets/skeleton.png")
 const Health := preload("res://health.gd")
@@ -155,7 +155,7 @@ func _process(delta: float) -> void:
 		bone_scan_left -= delta
 		if bone_scan_left <= 0.0:
 			bone_scan_left = 2.0
-			target = _find_bone()
+			target = _find_bone() if get_parent().grave_room(position) else null # no bones fetched where graves are full
 			if target != null:
 				state = State.FETCH
 	match state:
@@ -176,19 +176,10 @@ func _process(delta: float) -> void:
 		State.BURY:
 			bury_left -= delta
 			if bury_left <= 0.0:
-				var world := get_parent()
-				if world.grave_room(position):
+				if get_parent().grave_room(position): # (main refuses too, if a neighbour's area filled up meanwhile)
 					buried.emit(position + Vector2(0, -2))
-					state = State.IDLE
-					pause_left = randf_range(1.0, 3.0)
-				else: # too many graves here already: bring the bone to a new cemetery
-					dest = world.grave_site(position)
-					state = State.CARRY
-		State.CARRY:
-			hopping = true
-			if _step_to(dest, WALK_SPEED * 1.6, delta):
-				state = State.BURY
-				bury_left = BURY_TIME
+				state = State.IDLE
+				pause_left = randf_range(1.0, 3.0)
 		State.IDLE:
 			pause_left -= delta
 			if pause_left <= 0.0:

@@ -516,17 +516,6 @@ func grave_room(p: Vector2) -> bool:
 	return true
 
 
-## A free spot for a new cemetery: far from `from`, with no graves around it (falls back to a random far spot).
-func grave_site(from: Vector2) -> Vector2:
-	var area := Rect2(80, 140, WORLD_SIZE.x - 160, WORLD_SIZE.y - 200)
-	var p := from
-	for attempt in 60:
-		p = from + Vector2.from_angle(randf() * TAU) * randf_range(500.0, 1200.0)
-		if area.has_point(p) and _is_free(p, 60.0) and grave_count(p) == 0:
-			return p
-	return p.clamp(area.position, area.end)
-
-
 ## The grid spot nearest to p (within a cell or so) that is free of trees and other graves; p itself if none is.
 func _grave_spot(p: Vector2) -> Vector2:
 	var area := Rect2(40, 90, WORLD_SIZE.x - 80, WORLD_SIZE.y - 110)
