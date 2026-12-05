@@ -115,6 +115,8 @@ const Data := preload("res://data/data.gd")
 
 var inventory: Node
 var crafting: Node
+var cam: Camera2D
+var explore_btn: Control
 var hud_group: Control # the HUD: hidden while the player is dead or has not spawned yet
 var relations: Node # how villagers and goblins feel about the player
 var clock := 0.0
@@ -178,6 +180,10 @@ func _ready() -> void:
 	health_hud.player = player
 	hud_group.add_child(health_hud)
 	hud_group.add_child(preload("res://speed_panel.gd").new())
+	explore_btn = preload("res://explore_button.gd").new()
+	explore_btn.toggled.connect(_set_explore)
+	hud_group.add_child(explore_btn)
+	player.health_changed.connect(func(): if player.dead: explore_btn.set_on(false))
 	hud.drop_requested.connect(_on_inventory_drop)
 	hud.eat_requested.connect(_on_eat_requested)
 	var death_menu: Control = preload("res://death_menu.gd").new()
@@ -199,7 +205,7 @@ func _ready() -> void:
 
 
 func _add_camera(player: Node2D) -> void:
-	var cam := Camera2D.new()
+	cam = Camera2D.new()
 	cam.position_smoothing_enabled = true
 	cam.position_smoothing_speed = 8.0
 	cam.limit_left = 0
@@ -208,6 +214,40 @@ func _add_camera(player: Node2D) -> void:
 	cam.limit_bottom = int(WORLD_SIZE.y)
 	player.add_child(cam)
 	cam.reset_smoothing()
+
+
+## Explore mode: the camera detaches from the player; drag pans, scroll zooms. Turning it off recenters.
+func _set_explore(on: bool) -> void:
+	player.exploring = on
+	if on:
+		Engine.set_meta("exploring", true)
+		var at := cam.get_screen_center_position()
+		cam.top_level = true
+		cam.global_position = at
+		cam.position_smoothing_enabled = false
+	else:
+		Engine.remove_meta("exploring")
+		cam.top_level = false
+		cam.position = Vector2.ZERO
+		cam.zoom = Vector2.ONE
+		cam.position_smoothing_enabled = true
+		cam.reset_smoothing()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not player.exploring:
+		return
+	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+		cam.global_position -= event.relative / cam.zoom
+	elif event is InputEventMouseButton and event.pressed:
+		var f := 1.0
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			f = 1.15
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			f = 1.0 / 1.15
+		if f != 1.0:
+			var z := clampf(cam.zoom.x * f, 0.2, 3.0)
+			cam.zoom = Vector2(z, z)
 
 
 func _on_tree_chopped(tree: Node2D) -> void:

@@ -73,8 +73,11 @@ func _ready() -> void:
 	add_child(sprite)
 
 
+var exploring := false # explore mode: clicks pan the camera instead of acting in the world
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if dead:
+	if dead or exploring:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -359,7 +362,7 @@ func _process(delta: float) -> void:
 				health_changed.emit()
 	# Held button: follow the cursor, even while the camera scrolls under a still mouse.
 	if holding:
-		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not exploring:
 			_walk_to(get_global_mouse_position())
 		else:
 			holding = false

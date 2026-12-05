@@ -95,6 +95,8 @@ func _finish_drag(screen_pos: Vector2) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if Engine.has_meta("exploring") and event is InputEventMouseButton:
+		return # the wheel zooms the camera in explore mode
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode >= KEY_1 and event.keycode <= KEY_9:
 			inventory.selected = event.keycode - KEY_1
