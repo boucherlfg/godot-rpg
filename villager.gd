@@ -31,6 +31,8 @@ const FOOD_KEEP := 3
 const STORE_MIN := 4 # it goes to a chest when carrying this many surplus items
 const MAX_CHESTS := 3
 const PICKUP_RANGE := 500.0
+const CEMETERY_MIN := 700.0 # cemeteries are marked out this far from the homes
+const CEMETERY_MAX := 1000.0
 
 const SPEED := 85.0
 const FLEE_SPEED := 120.0
@@ -388,7 +390,7 @@ func _fetch(chest: Node2D, item: String, n: int) -> bool:
 	return true
 
 
-## Buries a bone it carries in a plot of its faction's cemetery, marking out a new cemetery (away from the
+## Buries a bone it carries in a plot of its faction's cemetery, marking out a new cemetery (far from the
 ## homes) when there is none or all are full.
 func _plan_bury() -> bool:
 	if stock.get("bone", 0) <= 0:
@@ -409,7 +411,7 @@ func _plan_bury() -> bool:
 	var near: Vector2 = _village_center()
 	if near == Vector2.INF:
 		near = position
-	var p: Vector2 = world.find_build_spot(near, 250.0, 500.0, 120.0)
+	var p: Vector2 = world.find_build_spot(near, CEMETERY_MIN, CEMETERY_MAX, 120.0)
 	if p == Vector2.INF:
 		return false
 	var cem: Node2D = world.add_cemetery(p, faction)

@@ -69,8 +69,8 @@ const VILLAGER_SCALE := 2.0
 const HOUSE_SCALE := 3.0
 const MOVE_IN_MIN := 90.0 # seconds between newcomers (while there is room in the homes)
 const MOVE_IN_MAX := 150.0
-const MOVE_IN_SCALE := {"villager": 1.0, "goblin": 0.5} # goblins reproduce faster...
-const HOME_ROOM := {"villager": 2, "goblin": 3} # ...and fit more in a tent
+const MOVE_IN_SCALE := {"villager": 1.0, "goblin": 0.3} # goblins reproduce faster...
+const HOME_ROOM := {"villager": 2, "goblin": 4} # ...and fit more in a tent
 
 const TreeScript := preload("res://tree.gd")
 const BoulderScript := preload("res://boulder.gd")
