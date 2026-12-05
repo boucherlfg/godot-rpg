@@ -31,8 +31,15 @@ func hover_contains(p: Vector2) -> bool:
 	return Rect2(position + Vector2(-30, -26), Vector2(60, 30)).has_point(p)
 
 
+var _slow := 0.0 # the respawn timer only needs to tick once a second (there are hundreds of these)
+
+
 func _process(delta: float) -> void:
-	spawn_left -= delta
+	_slow += delta
+	if _slow < 1.0:
+		return
+	spawn_left -= _slow
+	_slow = 0.0
 	if spawn_left > 0.0:
 		return
 	spawn_left = randf_range(RESPAWN_MIN, RESPAWN_MAX)

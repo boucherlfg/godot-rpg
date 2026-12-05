@@ -94,7 +94,18 @@ func contains_point(p: Vector2) -> bool:
 	return not cleared and Rect2(position + Vector2(-20, -40), Vector2(40, 44)).has_point(p)
 
 
+const SLOW_TICK := 0.4
+var _slow := 0.0
+
+
 func _process(delta: float) -> void:
+	# The slow growth timers only need to tick a few times a second (there are thousands of these nodes);
+	# shaking needs every frame.
+	_slow += delta
+	if shake <= 0.0 and _slow < SLOW_TICK:
+		return
+	delta = _slow
+	_slow = 0.0
 	if stage < RIPE_STAGE:
 		grow_left -= delta
 		if grow_left <= 0.0:

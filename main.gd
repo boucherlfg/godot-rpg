@@ -2,24 +2,24 @@ extends Node2D
 ## A large grass world (100 x 100 tiles) full of trees, with a camera that follows the player.
 
 const TILE_PX := 64 # one grass tile (16px art at 4x)
-const WORLD_TILES := 100
+const WORLD_TILES := 200
 const WORLD_SIZE := Vector2(WORLD_TILES * TILE_PX, WORLD_TILES * TILE_PX)
 
 const TREE_SCALE := 2.0
 const TREE_H := 40
-const TREE_COUNT := 1500 # scattered over the whole world
+const TREE_COUNT := 6000 # scattered over the whole world
 const TREE_SPACING := 56.0 # minimum distance between trees
 const SPAWN_CLEAR := 140.0
 
 # New sprouts appear at random spots every SPROUT_MIN-SPROUT_MAX seconds, up to MAX_TREES tree spots.
 const SPROUT_MIN := 60.0
 const SPROUT_MAX := 120.0
-const MAX_TREES := 2000
+const MAX_TREES := 8000
 const SPROUT_PLAYER_CLEAR := 80.0 # don't plant right on top of the player (sprouts and boulders)
 
 # Boulders: BOULDER_COUNT at the start, then a new one every BOULDER_SPAWN_MIN-MAX seconds up to MAX_BOULDERS.
-const BOULDER_COUNT := 300
-const MAX_BOULDERS := 600
+const BOULDER_COUNT := 1200
+const MAX_BOULDERS := 2400
 const BOULDER_SPAWN_MIN := 60.0
 const BOULDER_SPAWN_MAX := 120.0
 const BOULDER_SPACING := 64.0 # minimum distance from any other tree or boulder
@@ -30,26 +30,26 @@ const CELL := 64.0 # spatial hash cell size (>= every spacing above)
 
 # Wild vegetable plants (from the farmin project): they grow in 3 stages (see plant.gd), and you
 # forage a ripe one for its vegetable. farmin has 24 on a small map; this world is much bigger.
-const WILD_START := 150 # at the start, in random growth stages
-const MAX_WILD := 300 # on the map at once
+const WILD_START := 600 # at the start, in random growth stages
+const MAX_WILD := 1200 # on the map at once
 const WILD_SPAWN_MIN := 15.0 # seconds between new wild plants
 const WILD_SPAWN_MAX := 35.0
 const WILD_SPACING := 48.0 # minimum distance from any other tree, boulder or plant
 const PLANT_SCALE := 3.0
 
 # Bushes: young bush -> bush -> berry bush (see bush.gd).
-const BUSH_START := 300
-const MAX_BUSHES := 600
+const BUSH_START := 1200
+const MAX_BUSHES := 2400
 const BUSH_SPAWN_MIN := 60.0 # seconds between new young bushes
 const BUSH_SPAWN_MAX := 120.0
 const BUSH_SPACING := 48.0
 # Burrows spawn rabbits (see burrow.gd). Burrows are only placed at the start of the game.
-const BURROW_COUNT := 50
+const BURROW_COUNT := 200
 const BURROW_SPACING := 80.0
 const BURROW_SCALE := 2.0
 const RABBIT_SCALE := 2.0
 # Dens spawn wolves (see den.gd). Dens are only placed at the start of the game.
-const DEN_COUNT := 20
+const DEN_COUNT := 80
 const DEN_SPACING := 160.0
 const DEN_SCALE := 2.0
 const WOLF_SCALE := 2.0

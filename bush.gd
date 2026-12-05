@@ -34,7 +34,7 @@ func setup(start_stage: int) -> void:
 
 
 func _ready() -> void:
-	set_process(true)
+	set_process(stage != Stage.BERRY) # a ripe berry bush has nothing to count down
 
 
 func _set_stage(s: int) -> void:
@@ -57,6 +57,7 @@ func hit() -> bool:
 		return false
 	hp -= 1
 	shake = SHAKE_TIME
+	set_process(true)
 	if hp > 0:
 		return false
 	if stage == Stage.BERRY:
@@ -90,7 +91,18 @@ func contains_point(p: Vector2) -> bool:
 	return not cleared and stage != Stage.YOUNG and hover_contains(p)
 
 
+const SLOW_TICK := 0.4
+var _slow := 0.0
+
+
 func _process(delta: float) -> void:
+	# The slow growth timers only need to tick a few times a second (there are thousands of these nodes);
+	# shaking needs every frame.
+	_slow += delta
+	if shake <= 0.0 and _slow < SLOW_TICK:
+		return
+	delta = _slow
+	_slow = 0.0
 	if stage != Stage.BERRY:
 		grow_left -= delta
 		if grow_left <= 0.0:
@@ -105,3 +117,5 @@ func _process(delta: float) -> void:
 		offset.x = sin(shake * 90.0) * 1.5
 	else:
 		offset.x = 0.0
+		if stage == Stage.BERRY:
+			set_process(false)
