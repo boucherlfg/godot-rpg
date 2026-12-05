@@ -1,15 +1,15 @@
 extends Control
-## Game speed buttons, top right: play (normal speed) and fast forward (FAST x speed). Icons are drawn, not text.
+## Game speed buttons, top right: freeze (the world stops), play (normal speed) and fast forward (3x). Icons are drawn.
 
 const BTN := Vector2(44, 34)
 const GAP := 6.0
 const MARGIN := 12.0
-const SPEEDS := [1.0, 3.0] # play, fast forward
+const SPEEDS := [0.0, 1.0, 3.0] # freeze, play, fast forward
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	size = Vector2(BTN.x * 2 + GAP, BTN.y)
+	size = Vector2(BTN.x * SPEEDS.size() + GAP * (SPEEDS.size() - 1), BTN.y)
 	get_viewport().size_changed.connect(_reposition)
 	_reposition()
 
@@ -29,7 +29,7 @@ func contains(screen_pos: Vector2) -> bool:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		for i in 2:
+		for i in SPEEDS.size():
 			if _rect(i).has_point(event.position):
 				Engine.time_scale = SPEEDS[i]
 				queue_redraw()
@@ -43,7 +43,7 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	for i in 2:
+	for i in SPEEDS.size():
 		var r := _rect(i)
 		var active := is_equal_approx(Engine.time_scale, SPEEDS[i])
 		draw_rect(r, Color(0.08, 0.08, 0.12, 0.85))
@@ -52,7 +52,10 @@ func _draw() -> void:
 		var col := Color("ffd54f") if active else Color(0.85, 0.85, 0.9)
 		var tri := func(x: float) -> void:
 			draw_colored_polygon(PackedVector2Array([c + Vector2(x - 6, -9), c + Vector2(x + 6, 0), c + Vector2(x - 6, 9)]), col)
-		if i == 0:
+		if i == 0: # two bars
+			draw_rect(Rect2(c + Vector2(-8, -9), Vector2(5, 18)), col)
+			draw_rect(Rect2(c + Vector2(3, -9), Vector2(5, 18)), col)
+		elif i == 1:
 			tri.call(1.0)
 		else:
 			tri.call(-6.0)
