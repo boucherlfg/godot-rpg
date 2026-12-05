@@ -60,6 +60,13 @@ const SHRINE_SCALE := 3.0
 const SHRINE_OFFSET := Vector2(0, -130) # from the world centre (where the player starts)
 const SKELETON_SCALE := 3.0
 const BUSH_SCALE := 2.0 # 32x24 art, same pixel size as the trees
+# Villagers (see villager.gd) build houses and farms; each finished house lets the village grow to 2 villagers per house.
+const VILLAGER_START := 2
+const MAX_VILLAGERS := 8
+const VILLAGER_SCALE := 2.0
+const HOUSE_SCALE := 3.0
+const MOVE_IN_MIN := 60.0 # seconds between newcomers (while there is room in the houses)
+const MOVE_IN_MAX := 120.0
 
 const TreeScript := preload("res://tree.gd")
 const BoulderScript := preload("res://boulder.gd")
@@ -73,6 +80,9 @@ const GraveScript := preload("res://grave.gd")
 const SkeletonScript := preload("res://skeleton.gd")
 const PlantScript := preload("res://plant.gd")
 const DropScript := preload("res://drop.gd")
+const VillagerScript := preload("res://villager.gd")
+const HouseScript := preload("res://house.gd")
+const FarmScript := preload("res://farm.gd")
 
 # Trees shed leaves, branches, berries or acorns within 1 m (= one 64px tile) every 60-120 s.
 const METER := 64.0
@@ -93,6 +103,7 @@ var sprout_left := randf_range(SPROUT_MIN, SPROUT_MAX)
 var boulder_left := randf_range(BOULDER_SPAWN_MIN, BOULDER_SPAWN_MAX)
 var bush_left := randf_range(BUSH_SPAWN_MIN, BUSH_SPAWN_MAX)
 var wild_left := randf_range(WILD_SPAWN_MIN, WILD_SPAWN_MAX)
+var move_in_left := randf_range(MOVE_IN_MIN, MOVE_IN_MAX)
 var occupied := {} # spatial hash: Vector2i cell -> Array of reserved spots (trees and boulders)
 var player: Node2D
 var marker_pos := Vector2.ZERO
@@ -147,6 +158,7 @@ func _ready() -> void:
 	add_child(layer)
 
 	_spawn_trees(player.position)
+	_spawn_villagers(player.position)
 
 
 func _add_camera(player: Node2D) -> void:
@@ -503,6 +515,10 @@ func _spawn_wolf(den: Node2D) -> void:
 ## A rabbit or wolf was killed: it drops what its data file says (meat, bones, fur).
 func _on_animal_died(animal: Node2D, prop_id: String) -> void:
 	_drop_rolled(animal.position, Data.prop(prop_id))
+	if animal.has_method("carried"): # a villager's belongings
+		var stock: Dictionary = animal.carried()
+		for item in stock:
+			_drop_items(animal.position, item, mini(stock[item], 6))
 
 
 func _add_bush(p: Vector2, stage: int) -> Node2D:
@@ -550,6 +566,89 @@ func _spawn_sprout() -> void:
 		return
 
 
+## The first villagers appear near the shrine.
+func _spawn_villagers(spawn: Vector2) -> void:
+	var at := spawn + Vector2.from_angle(randf() * TAU) * randf_range(220.0, 320.0)
+	for i in VILLAGER_START:
+		for attempt in 40:
+			var p := at + Vector2(randf_range(-50, 50), randf_range(-50, 50))
+			if Rect2(60, 120, WORLD_SIZE.x - 120, WORLD_SIZE.y - 160).has_point(p) and _is_free(p, 24.0):
+				_add_villager(p)
+				break
+
+
+func _add_villager(p: Vector2) -> Node2D:
+	var v := VillagerScript.new()
+	v.world = self
+	v.world_rect = Rect2(Vector2.ZERO, WORLD_SIZE).grow(-24.0)
+	v.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	v.scale = Vector2(VILLAGER_SCALE, VILLAGER_SCALE)
+	v.offset = Vector2(0, -14) # 28px-tall art, feet on the node origin
+	v.position = p
+	v.died.connect(_on_animal_died)
+	add_child(v)
+	return v
+
+
+## A free spot for a house or farm: between min_r and max_r of `near`, `spacing` from everything, inside the world.
+## Returns Vector2.INF when none was found.
+func find_build_spot(near: Vector2, min_r: float, max_r: float, spacing: float) -> Vector2:
+	var area := Rect2(80, 140, WORLD_SIZE.x - 160, WORLD_SIZE.y - 200)
+	for attempt in 60:
+		var p := near + Vector2.from_angle(randf() * TAU) * randf_range(min_r, max_r)
+		if area.has_point(p) and _is_free(p, spacing) and p.distance_to(player.position) > 60.0:
+			return p
+	return Vector2.INF
+
+
+func add_house(p: Vector2) -> Node2D:
+	var house := HouseScript.new()
+	house.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	house.scale = Vector2(HOUSE_SCALE, HOUSE_SCALE)
+	house.offset = Vector2(0, -12) # 24px-tall art, bottom edge on the node origin
+	house.position = p
+	house.finished.connect(_on_house_finished)
+	_reserve(p)
+	add_child(house)
+	return house
+
+
+func add_farm(p: Vector2) -> Node2D:
+	var farm := FarmScript.new()
+	farm.position = p
+	_reserve(p)
+	add_child(farm)
+	for i in farm.CELLS:
+		_reserve(farm.cell_pos(i)) # keeps wild plants and trees off the soil
+	queue_redraw()
+	return farm
+
+
+## A villager plants a vegetable it carries on a farm cell.
+func villager_plant(veg: String, p: Vector2) -> Node2D:
+	_reserve(p)
+	return _add_plant(p, veg, 0)
+
+
+func _on_house_finished(house: Node2D) -> void:
+	_move_in(house.position)
+
+
+func _built_houses() -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	for h in get_tree().get_nodes_in_group("houses"):
+		if h.is_built():
+			out.append(h)
+	return out
+
+
+## A newcomer settles at a house, if the houses have room (2 villagers each).
+func _move_in(at: Vector2) -> void:
+	var count := get_tree().get_nodes_in_group("villagers").size()
+	if count < MAX_VILLAGERS and count < 2 * _built_houses().size():
+		_add_villager(at + Vector2(randf_range(-20, 20), 20))
+
+
 func _on_target_set(pos: Vector2) -> void:
 	marker_pos = pos
 	marker_time = 0.6
@@ -573,6 +672,12 @@ func _process(delta: float) -> void:
 	if wild_left <= 0.0:
 		wild_left = randf_range(WILD_SPAWN_MIN, WILD_SPAWN_MAX)
 		_spawn_wild_plant()
+	move_in_left -= delta
+	if move_in_left <= 0.0:
+		move_in_left = randf_range(MOVE_IN_MIN, MOVE_IN_MAX)
+		var houses := _built_houses()
+		if not houses.is_empty():
+			_move_in(houses.pick_random().position)
 	shed_check_left -= delta
 	if shed_check_left <= 0.0:
 		shed_check_left = SHED_CHECK_EVERY
@@ -588,6 +693,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0, Vector2(4, 4))
 	draw_texture_rect(grass, Rect2(Vector2.ZERO, WORLD_SIZE / 4.0), true)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	for farm in get_tree().get_nodes_in_group("farms"):
+		farm.draw_soil(self)
 	if marker_time > 0.0:
 		var r := 8.0 + (0.6 - marker_time) * 20.0
 		draw_arc(marker_pos, r, 0, TAU, 24, Color(1, 1, 1, marker_time / 0.6), 2.0)

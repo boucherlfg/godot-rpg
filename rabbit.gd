@@ -135,6 +135,8 @@ func _threatened(range: float) -> bool:
 	for n in get_tree().get_nodes_in_group("living"):
 		if n == friend and is_friendly():
 			continue # it trusts whoever fed it
+		if n.is_in_group("villagers"):
+			continue # it is used to the villagers (who hunt it, but it doesn't see them coming)
 		if n.has_method("offers_food") and n.offers_food(diet):
 			continue # someone holding food it likes isn't scary
 		if not n.is_in_group("rabbits") and position.distance_squared_to((n as Node2D).position) < sq:
