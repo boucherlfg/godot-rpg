@@ -14,7 +14,6 @@ const RESPAWN_MAX := 120.0
 var skeletons: Array[Node2D] = []
 var hp: int = DATA.hit_points
 var cleared := false # destroyed
-var peaceful := false # a cemetery grave: raises no skeletons
 var spawn_left := randf_range(RESPAWN_MIN, RESPAWN_MAX)
 
 
@@ -56,8 +55,6 @@ func hover_contains(p: Vector2) -> bool:
 
 
 func _process(delta: float) -> void:
-	if peaceful:
-		return
 	spawn_left -= delta
 	if spawn_left > 0.0:
 		return

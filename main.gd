@@ -458,15 +458,13 @@ func _spawn_rabbit(burrow: Node2D) -> void:
 
 
 ## A grave appears at p (a buried bone).
-func _add_grave(p: Vector2, peaceful := false) -> Node2D:
+func _add_grave(p: Vector2) -> Node2D:
 	var grave := GraveScript.new()
-	grave.peaceful = peaceful
 	grave.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	grave.scale = Vector2(GRAVE_SCALE, GRAVE_SCALE)
 	grave.offset = Vector2(0, -7)
 	grave.position = p
-	if not peaceful:
-		grave.skeleton_wanted.connect(_spawn_skeleton)
+	grave.skeleton_wanted.connect(_spawn_skeleton)
 	add_child(grave)
 	return grave
 
@@ -659,13 +657,12 @@ func add_cemetery(p: Vector2, faction: String) -> Node2D:
 	add_child(cem)
 	for i in cem.CELLS:
 		_reserve(cem.cell_pos(i))
-	queue_redraw()
 	return cem
 
 
-## An NPC buries a bone at p in a cemetery: a peaceful grave.
+## An NPC buries a bone at p in a cemetery: a normal grave, so it raises skeletons too.
 func bury_bone(p: Vector2) -> Node2D:
-	return _add_grave(p, true)
+	return _add_grave(p)
 
 
 func add_farm(p: Vector2) -> Node2D:
@@ -762,8 +759,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0, Vector2(4, 4))
 	draw_texture_rect(grass, Rect2(Vector2.ZERO, WORLD_SIZE / 4.0), true)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	for zone in get_tree().get_nodes_in_group("farms") + get_tree().get_nodes_in_group("cemeteries"):
-		zone.draw_soil(self)
+	for farm in get_tree().get_nodes_in_group("farms"):
+		farm.draw_soil(self)
 	if marker_time > 0.0:
 		var r := 8.0 + (0.6 - marker_time) * 20.0
 		draw_arc(marker_pos, r, 0, TAU, 24, Color(1, 1, 1, marker_time / 0.6), 2.0)
