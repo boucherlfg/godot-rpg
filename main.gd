@@ -7,19 +7,19 @@ const WORLD_SIZE := Vector2(WORLD_TILES * TILE_PX, WORLD_TILES * TILE_PX)
 
 const TREE_SCALE := 2.0
 const TREE_H := 40
-const TREE_COUNT := 1500 # scattered over the whole world
+const TREE_COUNT := 1125 # scattered over the whole world
 const TREE_SPACING := 56.0 # minimum distance between trees
 const SPAWN_CLEAR := 140.0
 
 # New sprouts appear at random spots every SPROUT_MIN-SPROUT_MAX seconds, up to MAX_TREES tree spots.
 const SPROUT_MIN := 60.0
 const SPROUT_MAX := 120.0
-const MAX_TREES := 2000
+const MAX_TREES := 1500
 const SPROUT_PLAYER_CLEAR := 80.0 # don't plant right on top of the player (sprouts and boulders)
 
 # Boulders: BOULDER_COUNT at the start, then a new one every BOULDER_SPAWN_MIN-MAX seconds up to MAX_BOULDERS.
-const BOULDER_COUNT := 300
-const MAX_BOULDERS := 600
+const BOULDER_COUNT := 225
+const MAX_BOULDERS := 450
 const BOULDER_SPAWN_MIN := 60.0
 const BOULDER_SPAWN_MAX := 120.0
 const BOULDER_SPACING := 64.0 # minimum distance from any other tree or boulder
