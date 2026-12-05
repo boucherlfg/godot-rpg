@@ -2,8 +2,8 @@ extends Sprite2D
 ## A rabbit that lives at a burrow. It wanders around the burrow. Every HUNGER_MIN-HUNGER_MAX
 ## seconds it gets hungry: it goes for the nearest edible item lying around (berries, vegetables);
 ## if there are none it attacks a ripe wild plant or a berry bush until food drops, then eats that.
-## Any living thing (group "living") that is not a rabbit and gets too close scares it: it runs
-## back to its burrow and disappears (the burrow sends out a new rabbit later).
+## It only runs when it is attacked: it flees back to its burrow and disappears (the burrow sends out a new
+## rabbit later). Things merely walking close don't scare it.
 
 signal died(rabbit: Node2D, prop_id: String)
 
@@ -21,7 +21,6 @@ const REACH := 20.0
 const EAT_TIME := 1.2
 const ATTACK_INTERVAL := 0.7
 const FLEE_SPEED := 175.0
-const SCARE_RANGE := 110.0 # a living non-rabbit this close sends it back to its burrow
 const FRIENDLY_TIME := 60.0
 const FOLLOW_STOP := 60.0 # a friendly rabbit stops this far from the one it follows
 const HUNGER_MIN := 30.0
@@ -74,9 +73,12 @@ func feed(feeder: Node2D) -> void:
 	hunger_left = randf_range(HUNGER_MIN, HUNGER_MAX)
 
 
-## Anyone who hits a rabbit loses its trust.
+## Anyone who attacks a rabbit loses its trust, and it runs for its burrow.
 func attacked_by(_attacker: Node2D) -> void:
 	friendly_left = 0.0
+	if not cleared and state != State.FLEE:
+		state = State.FLEE
+		target = null
 
 
 func contains_point(p: Vector2) -> bool:
@@ -129,21 +131,6 @@ func _find_food() -> Node2D:
 	return best
 
 
-## Whether a living non-rabbit is within `range`.
-func _threatened(range: float) -> bool:
-	var sq := range * range
-	for n in get_tree().get_nodes_in_group("living"):
-		if n == friend and is_friendly():
-			continue # it trusts whoever fed it
-		if n.is_in_group("folk"):
-			continue # it is used to the villagers (who hunt it, but it doesn't see them coming)
-		if n.has_method("offers_food") and n.offers_food(diet):
-			continue # someone holding food it likes isn't scary
-		if not n.is_in_group("rabbits") and position.distance_squared_to((n as Node2D).position) < sq:
-			return true
-	return false
-
-
 func _is_item(n: Node) -> bool:
 	return n.is_in_group("drops")
 
@@ -174,9 +161,6 @@ func _process(delta: float) -> void:
 	if state == State.FOLLOW and not is_friendly():
 		state = State.IDLE
 		friendly_left = 0.0
-	if state != State.FLEE and _threatened(SCARE_RANGE):
-		state = State.FLEE
-		target = null
 	if state != State.EAT and state != State.ATTACK:
 		hunger_left -= delta
 	match state:
