@@ -338,6 +338,8 @@ func _decide() -> void:
 		return
 	if _harvest_farm():
 		return
+	if _clear_stump():
+		return
 	if randf() < 0.5:
 		_wander()
 	else:
@@ -512,6 +514,21 @@ func _harvest_farm() -> bool:
 				_start(Task.FORAGE, pl)
 				return true
 	return false
+
+
+## Chops out the nearest stump left by a felled tree.
+func _clear_stump() -> bool:
+	var best: Node2D = null
+	var best_d := SEEK_RANGE * SEEK_RANGE
+	for t in get_tree().get_nodes_in_group("trees"):
+		var sq := position.distance_squared_to(t.position)
+		if sq < best_d and t.is_stump and not t.cleared and _open(t, Task.CHOP):
+			best_d = sq
+			best = t
+	if best == null:
+		return false
+	_start(Task.CHOP, best)
+	return true
 
 
 ## Plants a vegetable it carries in an empty cell of a finished farm.
@@ -689,7 +706,7 @@ func _target_ok() -> bool:
 		return false
 	match task:
 		Task.CHOP:
-			return target.is_mature_tree()
+			return target.is_mature_tree() or (target.is_stump and not target.cleared)
 		Task.MINE, Task.HUNT:
 			return not target.cleared
 		Task.FORAGE:
