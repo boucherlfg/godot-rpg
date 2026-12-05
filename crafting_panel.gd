@@ -1,6 +1,6 @@
 extends Control
 ## The crafting window, shown above the inventory bar: 3 input slots, a Craft button, 3 output slots.
-## A "Craft" button left of the bar (or the C key) opens and closes it. Drag stacks from the bag into the inputs,
+## A hammer button left of the bar (or the C key) opens and closes it. Drag stacks from the bag into the inputs,
 ## press Craft, then drag the results from the outputs back to the bag (clicking a slot sends its stack there too).
 
 const SLOT := 56.0
@@ -42,9 +42,8 @@ func _ready() -> void:
 	add_child(craft_button)
 
 	toggle_button = Button.new()
-	toggle_button.text = "Craft"
+	toggle_button.icon = preload("res://assets/hammer.png")
 	toggle_button.focus_mode = Control.FOCUS_NONE
-	toggle_button.add_theme_font_size_override("font_size", 20)
 	toggle_button.size = BUTTON_SIZE
 	toggle_button.pressed.connect(toggle)
 	get_parent().add_child.call_deferred(toggle_button) # the parent is still setting up its children
