@@ -15,6 +15,7 @@ const SPRITE_SCALE := 2.0
 const SWAY_ANGLE := deg_to_rad(8.0)
 const SWAY_SPEED := 14.0 # radians/sec of the sine phase
 const REACH := 40.0 # max distance from a trunk to chop it
+const SWORD_DAMAGE := 4 # hits dealt per swing with a sword (other tools deal 1)
 const STAND_DIST := 30.0 # where the player stops next to the trunk
 const CHOP_INTERVAL := 0.4 # seconds per swing (was 0.7)
 const CHOP_WINDUP := 0.3 # fraction of the swing spent winding up
@@ -352,8 +353,11 @@ func _chop(delta: float) -> void:
 		if attack_target.has_method("attacked_by"):
 			attack_target.attacked_by(self) # animals fight back
 		var done: bool = attack_target.hit() # felled a tree or cleared a stump: done
-		if not done and attack_tool == "sword" and is_instance_valid(attack_target):
-			done = attack_target.hit() # a sword strikes twice
+		if attack_tool == "sword": # a sword does SWORD_DAMAGE hits' worth of damage per swing
+			for i in SWORD_DAMAGE - 1:
+				if done or not is_instance_valid(attack_target):
+					break
+				done = attack_target.hit()
 		if done:
 			_cancel_attack()
 			return
