@@ -1,6 +1,7 @@
 extends Node2D
 ## A large grass world (100 x 100 tiles) full of trees, with a camera that follows the player.
 
+const ChestPanel := preload("res://chest_panel.gd")
 const TILE_PX := 64 # one grass tile (16px art at 4x)
 const WORLD_TILES := 100
 const WORLD_SIZE := Vector2(WORLD_TILES * TILE_PX, WORLD_TILES * TILE_PX)
@@ -116,6 +117,7 @@ const Data := preload("res://data/data.gd")
 var inventory: Node
 var crafting: Node
 var cam: Camera2D
+var chest_panel: Control
 var explore_btn: Control
 var hud_group: Control # the HUD: hidden while the player is dead or has not spawned yet
 var relations: Node # how villagers and goblins feel about the player
@@ -176,7 +178,7 @@ func _ready() -> void:
 	craft_panel.inventory = inventory
 	craft_panel.hud = hud
 	hud_group.add_child(craft_panel) # after the hud: it positions itself from the bar
-	var chest_panel: Control = preload("res://chest_panel.gd").new()
+	chest_panel = ChestPanel.new()
 	chest_panel.inventory = inventory
 	chest_panel.player = player
 	hud_group.add_child(chest_panel)
@@ -283,10 +285,19 @@ func _drop_items(at: Vector2, item: String, count: int) -> void:
 
 ## An item was dragged out of the inventory: one of the stack is dropped on the ground toward where it was released
 ## (at most DROP_REACH from the player). It can't be picked up again until the player walks away.
-func _on_inventory_drop(slot: int, _screen_pos: Vector2) -> void:
-	var s: Dictionary = inventory.take_one(slot)
-	if s.is_empty():
+func _on_inventory_drop(slot: int, screen_pos: Vector2) -> void:
+	if inventory.slots[slot].is_empty():
 		return
+	if chest_panel.contains(screen_pos): # dragged into the open chest window
+		chest_panel.deposit(slot)
+		return
+	for c in get_tree().get_nodes_in_group("player_chests"): # dragged onto a chest lying in the world
+		if c.contains_point(get_global_mouse_position()) and c.position.distance_to(player.position) < ChestPanel.CLOSE_DIST \
+				and ChestPanel.has_room(c, inventory.slots[slot]["item"]):
+			c.put(inventory.slots[slot]["item"], inventory.slots[slot]["count"])
+			inventory.take(slot)
+			return
+	var s: Dictionary = inventory.take(slot) # the whole stack goes on the floor
 	var to := get_global_mouse_position() - player.position
 	var dest := player.position + to.limit_length(DROP_REACH)
 	if to.length() < 24.0:

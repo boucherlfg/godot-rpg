@@ -114,11 +114,21 @@ func _to_bag(item: String, one: bool) -> void:
 	queue_redraw()
 
 
+## Whether the chest can take another stack of `item` (it holds COLS * CHEST_ROWS kinds).
+static func has_room(c: Node2D, item: String) -> bool:
+	return c.contents().has(item) or c.contents().size() < COLS * CHEST_ROWS
+
+
+## A bag slot dragged into the window: the whole stack goes in.
+func deposit(i: int) -> void:
+	_to_chest(i, false)
+
+
 func _to_chest(i: int, one: bool) -> void:
 	var s: Dictionary = inventory.slots[i]
 	if s.is_empty():
 		return
-	if not chest.contents().has(s["item"]) and chest.contents().size() >= COLS * CHEST_ROWS:
+	if not has_room(chest, s["item"]):
 		return # no room for another kind of item
 	var stack: Dictionary = inventory.take_one(i) if one else inventory.take(i)
 	chest.put(stack["item"], stack["count"])
