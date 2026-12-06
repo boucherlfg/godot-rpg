@@ -7,8 +7,8 @@ extends Resource
 @export var icon_index := 0
 ## Whether several can share one inventory slot.
 @export var stackable := true
-## "" for plain items, otherwise the kind of tool this is ("axe", "pickaxe").
-@export_enum("none", "axe", "pickaxe") var tool_kind := "none"
+## "" for plain items, otherwise the kind of tool this is ("axe", "pickaxe"); a "sword" hits twice per swing.
+@export_enum("none", "axe", "pickaxe", "sword") var tool_kind := "none"
 ## Right-clicking free ground with this item selected plants something and uses one up:
 ## "tree" (a sprout), "bush" (a young bush) or "plant" (a wild plant of that vegetable). "" means it can't be planted.
 @export var plants := ""

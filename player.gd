@@ -129,7 +129,7 @@ func _try_attack(p: Vector2) -> void:
 	var found: Node2D = null
 	if data != null and TOOL_TARGETS.has(data.tool_kind):
 		found = _target_at(p, TOOL_TARGETS[data.tool_kind])
-	if found == null and data != null and data.tool_kind != "":
+	if found == null and data != null and data.tool_kind != "" and data.tool_kind != "sword":
 		found = _target_at(p, FORAGE_GROUPS)
 	if found == null:
 		found = _target_at(p, ["animals", "graves", "buildings"]) # fight bare-handed (graves can be destroyed too)
@@ -341,7 +341,10 @@ func _chop(delta: float) -> void:
 			return
 		if attack_target.has_method("attacked_by"):
 			attack_target.attacked_by(self) # animals fight back
-		if attack_target.hit(): # felled a tree or cleared a stump: done
+		var done: bool = attack_target.hit() # felled a tree or cleared a stump: done
+		if not done and attack_tool == "sword" and is_instance_valid(attack_target):
+			done = attack_target.hit() # a sword strikes twice
+		if done:
 			_cancel_attack()
 			return
 	if k >= 1.0:
