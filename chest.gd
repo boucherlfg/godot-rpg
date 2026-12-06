@@ -25,6 +25,17 @@ func setup(v: int) -> void:
 	add_to_group("buildings")
 
 
+## A chest the player crafted and placed: finished at once, only the player uses it (no faction ever does).
+func setup_player() -> void:
+	village = -1
+	texture = TEX
+	work = WORK_NEEDED
+	modulate = Color.WHITE
+	for g in ["chests", "buildings"]: # not a faction's: NPCs neither use nor attack it
+		remove_from_group(g)
+	add_to_group("player_chests")
+
+
 func is_built() -> bool:
 	return work >= WORK_NEEDED
 
@@ -68,6 +79,8 @@ func hit() -> bool:
 
 
 func attacked_by(attacker: Node2D) -> void:
+	if village < 0:
+		return
 	if attacker.is_in_group("player"):
 		get_parent().relations.offend(village)
 	elif attacker.is_in_group("folk"):

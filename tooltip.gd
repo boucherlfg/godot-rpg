@@ -91,6 +91,9 @@ func _thing_under(p: Vector2) -> Node2D:
 	var chest := _frontmost(p, "chests")
 	if chest != null:
 		return chest
+	var own_chest := _frontmost(p, "player_chests")
+	if own_chest != null:
+		return own_chest
 	var tent := _frontmost(p, "tents")
 	if tent != null:
 		return tent

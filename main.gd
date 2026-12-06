@@ -176,6 +176,11 @@ func _ready() -> void:
 	craft_panel.inventory = inventory
 	craft_panel.hud = hud
 	hud_group.add_child(craft_panel) # after the hud: it positions itself from the bar
+	var chest_panel: Control = preload("res://chest_panel.gd").new()
+	chest_panel.inventory = inventory
+	chest_panel.player = player
+	hud_group.add_child(chest_panel)
+	player.open_chest.connect(chest_panel.open)
 	var health_hud: Control = preload("res://health_hud.gd").new()
 	health_hud.player = player
 	hud_group.add_child(health_hud)
@@ -497,6 +502,8 @@ func can_plant_at(p: Vector2, item := "acorn") -> bool:
 	elif kind == "grave":
 		if get_tree().get_nodes_in_group("graves").size() >= MAX_GRAVES or not grave_room(p):
 			return false
+	elif kind == "chest":
+		pass # only needs a free spot
 	elif get_tree().get_nodes_in_group("trees").size() >= MAX_TREES:
 		return false
 	return Rect2(40, 90, WORLD_SIZE.x - 80, WORLD_SIZE.y - 110).has_point(p) and _is_free(p, TREE_SPACING)
@@ -511,6 +518,9 @@ func plant_seed(item: String, p: Vector2) -> bool:
 		_reserve(p)
 	if kind == "grave":
 		_add_grave(p)
+	elif kind == "chest":
+		var chest := add_chest(p, -1)
+		chest.setup_player()
 	elif kind == "bush":
 		_add_bush(p, BushScript.Stage.YOUNG)
 	elif kind == "plant":

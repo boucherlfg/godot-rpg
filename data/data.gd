@@ -10,7 +10,7 @@ static func prop(id: String) -> Resource:
 
 
 ## Ids of the crafting recipes (data/recipes/<id>.tres), listed because exported games can't scan folders.
-const RECIPES := ["axe", "pickaxe", "sword", "flint", "branches"]
+const RECIPES := ["axe", "pickaxe", "sword", "chest", "flint", "branches"]
 
 
 static func recipe(id: String) -> Resource:

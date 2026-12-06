@@ -6,6 +6,7 @@ extends Node2D
 signal target_set(pos: Vector2)
 signal health_changed
 signal died # hp ran out: waits for respawn()
+signal open_chest(chest: Node2D) # the player reached one of their own chests
 signal spawned # the player appeared (first spawn or respawn)
 
 const SPEED := 220.0
@@ -47,6 +48,7 @@ var moving := false
 var phase := 0.0
 
 var build_target: Node2D = null # an unfinished house, tent, farm or chest the player is helping to build
+var chest_target: Node2D = null # their own chest the player is walking to, to open
 var pickup_target: Node2D = null # the item the player right-clicked and is walking to
 var attack_target: Node2D = null # tree (with the axe) or boulder (with the pickaxe) being worked on
 var attack_tool := ""
@@ -100,6 +102,13 @@ func _set_target(p: Vector2) -> void:
 
 func _try_attack(p: Vector2) -> void:
 	if inventory == null:
+		return
+	var own_chest := _target_at(p, ["player_chests"]) # right-clicking their own chest opens it
+	if own_chest != null:
+		_cancel_attack()
+		chest_target = own_chest
+		var away := position - own_chest.position
+		_set_target(own_chest.position + (away.normalized() if away.length() > 0.001 else Vector2.DOWN) * STAND_DIST)
 		return
 	var site := _find_site(p) # right-clicking a building site helps build it
 	if site != null:
@@ -188,6 +197,7 @@ func _approach_attack_target() -> void:
 func _cancel_attack() -> void:
 	build_target = null
 	pickup_target = null
+	chest_target = null
 	feeding = false
 	planting = false
 	attack_target = null
@@ -355,6 +365,12 @@ func _chop(delta: float) -> void:
 func _process(delta: float) -> void:
 	if dead:
 		return
+	if chest_target != null:
+		if not is_instance_valid(chest_target):
+			chest_target = null
+		elif position.distance_to(chest_target.position) < 60.0:
+			open_chest.emit(chest_target)
+			chest_target = null
 	if hp < MAX_HP:
 		since_hit += delta
 		if since_hit >= REGEN_DELAY:
