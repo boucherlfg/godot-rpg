@@ -7,5 +7,5 @@ script = ExtResource("1")
 display_name = "Goblin"
 tool_kind = "none"
 hit_points = 4
-drops = [{"item": "bone", "min": 1, "max": 2, "chance": 1.0}, {"item": "gem", "min": 1, "max": 1, "chance": 0.1}]
+drops = [{"item": "bone_goblin", "min": 1, "max": 2, "chance": 1.0}, {"item": "gem", "min": 1, "max": 1, "chance": 0.1}]
 shed = []

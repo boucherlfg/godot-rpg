@@ -105,7 +105,7 @@ func _find_bone() -> Node2D:
 	var best: Node2D = null
 	var best_d := BONE_RANGE * BONE_RANGE
 	for d in get_tree().get_nodes_in_group("drops"):
-		if d.item != "bone" or not d.can_pick():
+		if not d.item.begins_with("bone_") or not d.can_pick():
 			continue
 		var sq := home.position.distance_squared_to(d.position)
 		if sq < best_d:

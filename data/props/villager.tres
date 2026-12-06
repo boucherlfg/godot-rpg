@@ -7,5 +7,5 @@ script = ExtResource("1")
 display_name = "Villager"
 tool_kind = "none"
 hit_points = 6
-drops = [{"item": "bone", "min": 1, "max": 2, "chance": 1.0}]
+drops = [{"item": "bone_villager", "min": 1, "max": 2, "chance": 1.0}]
 shed = []

@@ -7,5 +7,5 @@ script = ExtResource("1")
 display_name = "Rabbit"
 tool_kind = "none"
 hit_points = 2
-drops = [{"item": "meat", "min": 1, "max": 2, "chance": 1.0}, {"item": "bone", "min": 0, "max": 2, "chance": 1.0}, {"item": "fur", "min": 1, "max": 1, "chance": 1.0}]
+drops = [{"item": "meat", "min": 1, "max": 2, "chance": 1.0}, {"item": "bone_rabbit", "min": 0, "max": 2, "chance": 1.0}, {"item": "fur", "min": 1, "max": 1, "chance": 1.0}]
 shed = []

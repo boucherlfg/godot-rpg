@@ -395,12 +395,17 @@ func _claim_site() -> bool:
 	return false
 
 
-## Picks up the nearest item lying on the ground, whatever it is.
+## The bone item of its own kind (villagers bury villager bones, goblins goblin bones).
+func own_bone() -> String:
+	return "bone_" + faction
+
+
+## Picks up the nearest item lying on the ground, whatever it is (other kinds' bones stay).
 func _pickup_floor() -> bool:
 	var best: Node2D = null
 	var best_d := PICKUP_RANGE * PICKUP_RANGE
 	for d in get_tree().get_nodes_in_group("drops"):
-		if d.armed:
+		if d.armed and (not d.item.begins_with("bone_") or d.item == own_bone()): # only its own kind's bones
 			var sq := position.distance_squared_to(d.position)
 			if sq < best_d and _open(d, Task.PICKUP):
 				best_d = sq
@@ -453,7 +458,7 @@ func _fetch(chest: Node2D, item: String, n: int) -> bool:
 ## Buries a bone it carries in a plot of its faction's cemetery, marking out a new cemetery (far from the
 ## homes) when there is none or all are full.
 func _plan_bury() -> bool:
-	if stock.get("bone", 0) <= 0 or bury_block > 0.0:
+	if stock.get(own_bone(), 0) <= 0 or bury_block > 0.0:
 		return false
 	var cems: Array[Node2D] = _mine("cemeteries")
 	for c in cems:
@@ -842,10 +847,10 @@ func _work(delta: float) -> bool:
 			work_left -= delta
 			lean = 0.15
 			if work_left <= 0.0:
-				if stock.get("bone", 0) > 0:
+				if stock.get(own_bone(), 0) > 0:
 					var grave: Node2D = world.bury_bone(target.cell_pos(cell))
 					if grave != null:
-						stock["bone"] -= 1
+						stock[own_bone()] -= 1
 						target.plots[cell] = grave
 					else:
 						bury_block = 90.0 # too many graves around there: it keeps the bone for now

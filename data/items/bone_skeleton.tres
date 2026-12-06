@@ -4,8 +4,8 @@
 
 [resource]
 script = ExtResource("1")
-display_name = "Bone"
-icon_index = 19
+display_name = "Skeleton bone"
+icon_index = 27
 stackable = true
 tool_kind = "none"
 plants = "grave"
