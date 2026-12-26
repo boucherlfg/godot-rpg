@@ -30,6 +30,9 @@ jobs:
       - name: Import project
         run: godot --headless --path . --import || true
 
+      - name: Run tests
+        run: GODOT=godot tests/run.sh
+
       - name: Export Web build
         run: |
           mkdir -p build/web
