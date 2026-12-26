@@ -18,10 +18,14 @@ func _process(_delta: float) -> bool:
 	_frame += 1
 	if _frame == 3: # let the world finish setting up
 		paused = false
-		run()
-		print("%s: %s" % [get_script().resource_path.get_file(), "OK" if failed == 0 else "%d FAILED" % failed])
-		quit(1 if failed > 0 else 0)
+		_go()
 	return false
+
+
+func _go() -> void: # separate coroutine: awaiting inside _process would make it return truthy and quit the tree
+	await run()
+	print("%s: %s" % [get_script().resource_path.get_file(), "OK" if failed == 0 else "%d FAILED" % failed])
+	quit(1 if failed > 0 else 0)
 
 
 func run() -> void:

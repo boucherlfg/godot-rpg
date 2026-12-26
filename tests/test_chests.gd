@@ -14,7 +14,9 @@ func run() -> void:
 	var c: Node2D = chests[0]
 	main.player.dead = false
 	main.player.position = c.position + Vector2(0, 30)
-	main.chest_panel.open(c)
+	await process_frame
+	await process_frame # the panel's _process runs after the first one resumes
+	check(main.chest_panel.visible and main.chest_panel.chest == c, "standing next to the chest opens its slots by themselves")
 
 	var log_slot := -1
 	var rock_slot := -1
@@ -43,3 +45,17 @@ func run() -> void:
 	main._on_inventory_drop(flint_slot, Vector2(5, 5))
 	var piles := get_nodes_in_group("drops").filter(func(d): return d.item == "flint")
 	check(piles.size() == 1 and piles[0].count == 4, "dropping to the floor drops the whole stack as one pile")
+
+	main.player._try_attack(c.position + Vector2(0, -10))
+	check(main.player.chest_target == c, "right-clicking the chest walks the player to it to take it apart")
+	main.player.position = c.position + Vector2(0, 30)
+	main.player._process(0.01)
+	await process_frame
+	await process_frame
+	check(not is_instance_valid(c) or c.is_queued_for_deletion(), "the chest is gone after being taken apart")
+	var rocks := get_nodes_in_group("drops").filter(func(d): return d.item == "rock")
+	var logs := get_nodes_in_group("drops").filter(func(d): return d.item == "log")
+	check(rocks.size() == 1 and rocks[0].count == 5 and logs.size() == 1 and logs[0].count == 6, "all of its contents lie on the floor")
+	await process_frame
+	await process_frame
+	check(not main.chest_panel.visible, "the slots close with the chest")

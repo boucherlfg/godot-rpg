@@ -1,6 +1,7 @@
 extends Control
-## The window of a chest the player placed: the chest's contents on top, the bag below.
-## Left click moves a whole stack to the other side, right click moves one. Esc, walking away or the X closes it.
+## Extra slots above the inventory bar that show up by themselves while the player stands near a chest of theirs:
+## the chest's contents on top, the bag below. Left click moves a whole stack to the other side, right click moves one.
+## Walking away closes it. (Right-clicking the chest in the world takes it apart.)
 
 const SLOT := 52.0
 const GAP := 5.0
@@ -9,6 +10,7 @@ const COLS := 6
 const CHEST_ROWS := 4
 const BAG_COLS := 5
 const TITLE_H := 26.0
+const OPEN_DIST := 110.0
 const CLOSE_DIST := 150.0
 const ICON_SCALE := 2.0
 const Inv := preload("res://inventory.gd")
@@ -43,7 +45,8 @@ func close() -> void:
 
 
 func _center() -> void:
-	position = (get_viewport_rect().size - size) / 2.0 - Vector2(0, 40)
+	var vs := get_viewport_rect().size
+	position = Vector2((vs.x - size.x) / 2.0, vs.y - 56.0 - 12.0 - 14.0 - size.y) # right above the inventory bar
 
 
 func contains(screen_pos: Vector2) -> bool:
@@ -59,10 +62,6 @@ func _bag_slot(i: int) -> Rect2:
 	return Rect2(PAD + (i % BAG_COLS) * (SLOT + GAP), top + (i / BAG_COLS) * (SLOT + GAP), SLOT, SLOT)
 
 
-func _close_rect() -> Rect2:
-	return Rect2(size.x - PAD - 22, PAD - 2, 22, 22)
-
-
 func _kinds() -> Array:
 	var k: Array = chest.contents().keys()
 	k.sort()
@@ -70,18 +69,21 @@ func _kinds() -> Array:
 
 
 func _process(_delta: float) -> void:
-	if not visible:
-		return
-	if not is_instance_valid(chest) or player.dead or player.position.distance_to(chest.position) > CLOSE_DIST:
+	if visible and (not is_instance_valid(chest) or chest.cleared or player.dead or player.exploring \
+			or player.position.distance_to(chest.position) > CLOSE_DIST):
 		close()
-	else:
-		queue_redraw() # the faction-less chest can't change by itself, but a cheap redraw keeps it honest
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if visible and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		close()
-		get_viewport().set_input_as_handled()
+	if not visible and not player.dead and not player.exploring:
+		var best: Node2D = null
+		var best_d := OPEN_DIST
+		for c in get_tree().get_nodes_in_group("player_chests"):
+			var d := player.position.distance_to(c.position)
+			if d < best_d:
+				best_d = d
+				best = c
+		if best != null:
+			open(best)
+	if visible:
+		queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -90,9 +92,6 @@ func _gui_input(event: InputEvent) -> void:
 	accept_event()
 	var one: bool = event.button_index == MOUSE_BUTTON_RIGHT
 	if event.button_index != MOUSE_BUTTON_LEFT and not one:
-		return
-	if _close_rect().has_point(event.position):
-		close()
 		return
 	var kinds := _kinds()
 	for i in mini(kinds.size(), COLS * CHEST_ROWS):
@@ -153,10 +152,7 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.09, 0.14, 0.94))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.75, 0.75, 0.8, 0.7), false, 2.0)
-	draw_string(font, Vector2(PAD, PAD + 16), "Chest", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd54f"))
-	var cr := _close_rect()
-	draw_rect(cr, Color(0.3, 0.12, 0.12, 0.9))
-	draw_string(font, cr.position + Vector2(0, 16), "X", HORIZONTAL_ALIGNMENT_CENTER, cr.size.x, 14, Color.WHITE)
+	draw_string(font, Vector2(PAD, PAD + 16), "Chest  (right-click it to take it apart)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffd54f"))
 	var kinds := _kinds()
 	for i in COLS * CHEST_ROWS:
 		if i < kinds.size():

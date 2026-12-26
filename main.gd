@@ -182,7 +182,7 @@ func _ready() -> void:
 	chest_panel.inventory = inventory
 	chest_panel.player = player
 	hud_group.add_child(chest_panel)
-	player.open_chest.connect(chest_panel.open)
+	player.disassemble_chest.connect(_disassemble_chest)
 	var health_hud: Control = preload("res://health_hud.gd").new()
 	health_hud.player = player
 	hud_group.add_child(health_hud)
@@ -281,6 +281,25 @@ func _drop_items(at: Vector2, item: String, count: int) -> void:
 		var dest := at + Vector2(randf_range(-34, 34), randf_range(10, 32))
 		var tw := drop.create_tween()
 		tw.tween_property(drop, "position", dest, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## The player took one of their chests apart: it is gone and everything in it lies on the floor.
+func _disassemble_chest(chest: Node2D) -> void:
+	if not is_instance_valid(chest) or chest.cleared:
+		return
+	chest.cleared = true
+	chest.remove_from_group("player_chests")
+	_unreserve(chest.position)
+	var held: Dictionary = chest.contents()
+	for item in held:
+		var drop := DropScript.new()
+		drop.item = item
+		drop.count = held[item]
+		drop.position = chest.position
+		add_child(drop)
+		var dest: Vector2 = chest.position + Vector2(randf_range(-40, 40), randf_range(10, 40))
+		drop.create_tween().tween_property(drop, "position", dest, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	chest.queue_free()
 
 
 ## An item was dragged out of the inventory: one of the stack is dropped on the ground toward where it was released
