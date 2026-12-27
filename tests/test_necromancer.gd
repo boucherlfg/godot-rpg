@@ -48,6 +48,7 @@ func run() -> void:
 
 	# A necromancer raises a grave from a humanoid bone.
 	var n = folk[0] if folk[0].necromancer else folk[1]
+	var novice_village: int = folk[1].village if n == folk[0] else folk[0].village
 	n.hunger_left = 1000.0
 	n.position = main.player.position + Vector2(0, 400)
 	var bone := _bone(n.position + Vector2(150, 0))
@@ -76,12 +77,16 @@ func run() -> void:
 	n._fight(0.01)
 	check(n.swing_left == n.NECRO_SWING and n.NECRO_SWING > n.SWING, "its blows come slower than a fighter's")
 
-	var rel = main.relations
-	rel.reset()
-	rel.improve(n.village, 100.0)
 	main.player.dead = false
 	main.player.position = n.position + Vector2(20, 0)
 	n._rest(0.1)
+	var offended_before: int = main.relations.value.size()
 	n.attacked_by(main.player)
-	check(not rel.hostile(n.village), "(a friendly village stays friendly after one hit)")
+	check(main.relations.value.size() == offended_before, "a loner has no village whose relation could drop")
 	check(n.task == n.Task.FIGHT and n.target == main.player and n._enemy_ok(), "a necromancer fights back against the player who hit it")
+
+	# A necromancer belongs to no village.
+	check(n.village == -1, "a necromancer is part of no village")
+	for g in n.get_groups():
+		check(not str(g).begins_with("v") or str(g) == "villagers", "and is in no village group (%s)" % g)
+	check(get_nodes_in_group("v%d" % novice_village).filter(func(m): return m == n).is_empty(), "the founded village does not count it")

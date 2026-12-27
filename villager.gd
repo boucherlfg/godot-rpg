@@ -129,14 +129,14 @@ func tooltip_title() -> String:
 	if task == Task.BUILD and is_instance_valid(target):
 		what = "building a " + ("farm" if target.is_in_group("farms") else House.NAMES[faction].to_lower())
 	var extra := ""
-	if necromancer:
-		extra += ", necromancer"
 	if hunger_left <= 0.0:
 		extra += ", hungry"
 	if world.relations.hostile(village):
 		extra += ", hostile to you"
 	elif world.relations.friendly(village):
 		extra += ", friendly to you"
+	if village < 0:
+		return "%s necromancer (%s, %s%s)" % [faction.capitalize(), Health.label(hp, max_hp), what, extra]
 	return "%s of village %d (%s, %s%s)" % [faction.capitalize(), village + 1, Health.label(hp, max_hp), what, extra]
 
 
@@ -179,7 +179,8 @@ func feed(feeder: Node2D) -> void:
 func attacked_by(attacker: Node2D) -> void:
 	last_attacker = attacker
 	if attacker.is_in_group("player"):
-		world.relations.offend(village)
+		if village >= 0:
+			world.relations.offend(village)
 		if necromancer: # it hits back whatever its village thinks (feebly)
 			grudge = attacker
 			if task != Task.FIGHT:
@@ -189,8 +190,10 @@ func attacked_by(attacker: Node2D) -> void:
 			if party != -1:
 				world.alert_party(party, attacker.position) # scouts that are attacked know where to look
 		else:
-			world.mark_hostile(village, attacker) # a wolf or skeleton that attacks one of them is attacked on sight from now on
-		world.defend_village(village, attacker, position)
+			if village >= 0:
+				world.mark_hostile(village, attacker) # a wolf or skeleton that attacks one of them is attacked on sight from now on
+		if village >= 0:
+			world.defend_village(village, attacker, position)
 		if task != Task.FIGHT: # another village, a wolf or a skeleton: it hits back
 			_begin_fight(attacker)
 	else:
@@ -324,6 +327,8 @@ func join_party(id: int) -> void:
 func become_necromancer() -> void:
 	necromancer = true
 	self_modulate = Color(0.75, 0.5, 1.0)
+	remove_from_group("v%d" % village) # a loner: it belongs to no village (nobody defends it, it defends nobody)
+	village = -1
 	max_hp = mini(max_hp, NECRO_HP)
 	hp = mini(hp, max_hp)
 
