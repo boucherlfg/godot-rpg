@@ -6,6 +6,7 @@ extends Node2D
 signal target_set(pos: Vector2)
 signal health_changed
 signal died # hp ran out: waits for respawn()
+signal power_gained(power: String) # the player took a shard and got that power back
 signal disassemble_chest(chest: Node2D) # the player reached one of their own chests to take it apart
 signal spawned # the player appeared (first spawn or respawn)
 
@@ -49,6 +50,8 @@ var moving := false
 var phase := 0.0
 
 var build_target: Node2D = null # an unfinished house, tent, farm or chest the player is helping to build
+var powers := {} # power id -> true: the godly powers regained from shards ("time", "sight")
+var shard_target: Node2D = null # a shard the player is walking to, to take
 var chest_target: Node2D = null # their own chest the player is walking to, to disassemble
 var pickup_target: Node2D = null # the item the player right-clicked and is walking to
 var attack_target: Node2D = null # tree (with the axe) or boulder (with the pickaxe) being worked on
@@ -103,6 +106,12 @@ func _set_target(p: Vector2) -> void:
 
 func _try_attack(p: Vector2) -> void:
 	if inventory == null:
+		return
+	var shard := _target_at(p, ["shards"]) # right-clicking a shard takes it
+	if shard != null:
+		_cancel_attack()
+		shard_target = shard
+		_set_target(shard.position + Vector2(0, 24))
 		return
 	var own_chest := _target_at(p, ["player_chests"]) # right-clicking their own chest takes it apart
 	if own_chest != null:
@@ -199,6 +208,7 @@ func _cancel_attack() -> void:
 	build_target = null
 	pickup_target = null
 	chest_target = null
+	shard_target = null
 	feeding = false
 	planting = false
 	attack_target = null
@@ -369,6 +379,14 @@ func _chop(delta: float) -> void:
 func _process(delta: float) -> void:
 	if dead:
 		return
+	if shard_target != null:
+		if not is_instance_valid(shard_target) or shard_target.cleared:
+			shard_target = null
+		elif position.distance_to(shard_target.position) < 50.0:
+			var power: String = shard_target.collect()
+			shard_target = null
+			powers[power] = true
+			power_gained.emit(power)
 	if chest_target != null:
 		if not is_instance_valid(chest_target):
 			chest_target = null

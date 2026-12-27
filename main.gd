@@ -63,6 +63,14 @@ const GRAVE_RADIUS := 220.0
 const SHRINE_SCALE := 3.0
 const SHRINE_OFFSET := Vector2(0, -130) # from the world centre (where the player starts)
 const SKELETON_SCALE := 3.0
+const GOLEM_SCALE := 3.5
+const SHARD_SCALE := 3.0
+const SHARD_POWERS := ["time", "sight"] # one shard each (see POWER_TEXT)
+const SHARD_DIST_MIN := 1800.0 # from the shrine
+const SHARD_DIST_MAX := 3000.0
+const SHARD_SPACING := 1500.0 # from each other and from the starting villages
+const GOLEMS_PER_SHARD := 3
+const SHARD_CLEAR := 170.0 # nothing grows this close to a shard
 const BUSH_SCALE := 2.0 # 32x24 art, same pixel size as the trees
 # Villagers (see villager.gd) build houses and farms; what each species needs and costs is in data/props/<species>.tres.
 const MAX_VILLAGERS := 14 # per village
@@ -79,6 +87,8 @@ const HOUSE_SCALE := 3.0
 const MOVE_IN_MIN := 90.0 # seconds between newcomers (while there is room in the homes)
 const MOVE_IN_MAX := 150.0
 
+const ShardScript := preload("res://shard.gd")
+const GolemScript := preload("res://golem.gd")
 const TreeScript := preload("res://tree.gd")
 const BoulderScript := preload("res://boulder.gd")
 const BushScript := preload("res://bush.gd")
@@ -110,6 +120,7 @@ const Data := preload("res://data/data.gd")
 var inventory: Node
 var crafting: Node
 var cam: Camera2D
+var speed_panel: Control # the time buttons: unlocked by the shard of time
 var chest_panel: Control
 var explore_btn: Control
 var hud_group: Control # the HUD: hidden while the player is dead or has not spawned yet
@@ -179,11 +190,14 @@ func _ready() -> void:
 	var health_hud: Control = preload("res://health_hud.gd").new()
 	health_hud.player = player
 	hud_group.add_child(health_hud)
-	hud_group.add_child(preload("res://speed_panel.gd").new())
+	speed_panel = preload("res://speed_panel.gd").new()
+	hud_group.add_child(speed_panel)
 	explore_btn = preload("res://explore_button.gd").new()
 	explore_btn.toggled.connect(_set_explore)
 	hud_group.add_child(explore_btn)
 	player.health_changed.connect(func(): if player.dead: explore_btn.set_on(false))
+	player.power_gained.connect(_on_power_gained)
+	_apply_powers()
 	hud.drop_requested.connect(_on_inventory_drop)
 	hud.eat_requested.connect(_on_eat_requested)
 	var death_menu: Control = preload("res://death_menu.gd").new()
@@ -202,6 +216,7 @@ func _ready() -> void:
 
 	_spawn_trees(player.position)
 	_spawn_folk(player.position)
+	_spawn_shards(player.position)
 
 
 func _add_camera(player: Node2D) -> void:
@@ -248,6 +263,38 @@ func _unhandled_input(event: InputEvent) -> void:
 		if f != 1.0:
 			var z := clampf(cam.zoom.x * f, 0.2, 3.0)
 			cam.zoom = Vector2(z, z)
+
+
+## What the player can do depends on the shards they took: time (freeze / play / fast forward) and sight (explore).
+func _apply_powers() -> void:
+	speed_panel.visible = player.powers.has("time")
+	explore_btn.visible = player.powers.has("sight")
+	if not explore_btn.visible:
+		explore_btn.set_on(false)
+
+
+const POWER_TEXT := {"time": "You regained the power over Time", "sight": "You regained the power of Sight"}
+
+
+func _on_power_gained(power: String) -> void:
+	_apply_powers()
+	_spawn_vfx(player.position)
+	var toast := Label.new()
+	toast.text = POWER_TEXT[power]
+	toast.add_theme_font_size_override("font_size", 28)
+	toast.add_theme_color_override("font_color", Color("ffd54f"))
+	toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	toast.add_theme_constant_override("outline_size", 6)
+	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	toast.position.y = 120.0
+	toast.size.x = 800.0
+	toast.position.x = (get_viewport_rect().size.x - 800.0) / 2.0
+	hud_group.add_child(toast)
+	var tw := toast.create_tween()
+	tw.tween_interval(3.0)
+	tw.tween_property(toast, "modulate:a", 0.0, 1.5)
+	tw.tween_callback(toast.queue_free)
 
 
 func _on_tree_chopped(tree: Node2D) -> void:
@@ -761,6 +808,57 @@ func _spawn_folk(spawn: Vector2) -> void:
 				if rect.has_point(p) and _is_free(p, 24.0):
 					_add_folk(p, species, vid, true)
 					break
+
+
+## The shards of power lie far from the shrine, far from each other and from the villages, each guarded by golems.
+func _spawn_shards(spawn: Vector2) -> void:
+	var inner := Rect2(60, 120, WORLD_SIZE.x - 120, WORLD_SIZE.y - 160).grow(-250.0)
+	var taken: Array[Vector2] = []
+	for f in get_tree().get_nodes_in_group("folk"):
+		taken.append(f.position)
+	for power in SHARD_POWERS:
+		var at := Vector2.INF
+		for attempt in 200:
+			var p := spawn + Vector2.from_angle(randf() * TAU) * randf_range(SHARD_DIST_MIN, SHARD_DIST_MAX)
+			if inner.has_point(p) and _is_free(p, 110.0) and taken.all(func(t): return p.distance_to(t) > SHARD_SPACING):
+				at = p
+				break
+		if at == Vector2.INF:
+			continue
+		taken.append(at)
+		_clear_around(at, SHARD_CLEAR)
+		_reserve(at)
+		var shard := ShardScript.new()
+		shard.setup(power)
+		shard.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		shard.scale = Vector2(SHARD_SCALE, SHARD_SCALE)
+		shard.position = at
+		add_child(shard)
+		var spread := randf() * TAU
+		for i in GOLEMS_PER_SHARD:
+			_add_golem(shard, at + Vector2.from_angle(spread + TAU * i / GOLEMS_PER_SHARD) * 85.0)
+
+
+## Removes the trees, boulders, bushes and plants within `radius` of p (a clearing for a shard and its golems).
+func _clear_around(p: Vector2, radius: float) -> void:
+	for g in ["trees", "boulders", "bushes", "plants"]:
+		for n in get_tree().get_nodes_in_group(g):
+			if n.position.distance_to(p) < radius:
+				_unreserve(n.position)
+				n.remove_from_group(g)
+				n.queue_free()
+
+
+func _add_golem(shard: Node2D, p: Vector2) -> Node2D:
+	var golem := GolemScript.new()
+	golem.home = shard
+	golem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	golem.scale = Vector2(GOLEM_SCALE, GOLEM_SCALE)
+	golem.offset = Vector2(0, -7)
+	golem.position = p
+	golem.died.connect(_on_animal_died)
+	add_child(golem)
+	return golem
 
 
 ## A new village (faction) of the species; returns its id.

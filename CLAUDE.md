@@ -5,7 +5,7 @@ A survival / village sandbox. Pushing to `main` runs the "Build and deploy" work
 ## Planned direction
 The theme and the next big feature are described in [docs/design-shards.md](docs/design-shards.md): the player is a fallen
 god, shards of their powers are scattered in the world and guarded by living rocks, and collecting shards gives powers back
-(a god-sim progression). It is **not started**: read that note before working on anything related (powers, shards, boulders
+(a god-sim progression). The first slice (shards of Time and Sight, guarded by golems) is built; the rest is not: read that note before working on anything related (powers, shards, boulders
 as guardians, unlocking the time/explore buttons), and keep its open questions and to-do list up to date.
 
 ## Workflow (follow it for every change)

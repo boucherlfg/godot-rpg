@@ -1,4 +1,4 @@
-# Design note: the fallen god and the shards (not started)
+# Design note: the fallen god and the shards (first slice built)
 
 ## Premise
 The player used to be a god. They created this world, found it so interesting that they chose to become one of its
@@ -36,13 +36,20 @@ Idea: NPCs react to powers (praying when blessed) and could treat shards as sacr
 4. How do the rocks guard a shard: ordinary-looking boulders that wake up near the player, a new dormant enemy, or a ring of boulders broken with the pickaxe?
 5. Is there an ending (gather all shards, or choose to stay mortal), or open-ended progression?
 
-## Suggested first slice
-One shard guarded by boulders, unlocking Time and Sight, to test the whole loop (find, fight, collect, unlock) before
-building the targeted powers.
+## First slice (built)
+Two shards, **Time** (unlocks the freeze / play / fast-forward buttons) and **Sight** (unlocks explore mode). They lie
+1800-3000 px from the shrine, at least 1500 px from each other and from the starting villages, in a cleared patch, each
+guarded by 3 **golems** (`golem.gd`: the skeleton brain, with the shard as their "grave"; 8 HP; they drop exactly what a
+boulder drops; they crumble when their shard is taken). Right-click a shard to take it (`shard.gd`, `player.powers`).
+Powers are kept when the player dies. Tests: `tests/test_shards.gd`.
+
+Still open for the first slice: the ladder above has Time first and Sight second, but the player can take them in any
+order; no energy cost yet; NPCs just flee from golems; golems don't respawn.
 
 # To-do
 - [ ] Decide the open questions above
-- [ ] Shard item/prop and placement far from the spawn
-- [ ] Guardian rocks behaviour
-- [ ] Gate the freeze/fast-forward and explore buttons behind shards
+- [x] Shard prop and placement far from the spawn (Time, Sight)
+- [x] Guardian rocks behaviour (golems)
+- [x] Gate the freeze/fast-forward and explore buttons behind shards
+- [ ] More shards for the later powers
 - [ ] Targeted powers (growth, bless, summon, smite) and the energy resource, if kept
