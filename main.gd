@@ -1,14 +1,14 @@
 extends Node2D
-## A large grass world (100 x 100 tiles) full of trees, with a camera that follows the player.
+## A large grass world (200 x 200 tiles) full of trees, with a camera that follows the player.
 
 const ChestPanel := preload("res://chest_panel.gd")
 const TILE_PX := 64 # one grass tile (16px art at 4x)
-const WORLD_TILES := 100
+const WORLD_TILES := 200
 const WORLD_SIZE := Vector2(WORLD_TILES * TILE_PX, WORLD_TILES * TILE_PX)
 
 const TREE_SCALE := 2.0
 const TREE_H := 40
-const TREE_COUNT := 1125 # scattered over the whole world
+const TREE_COUNT := 2250 # scattered over the whole world
 const TREE_SPACING := 56.0 # minimum distance between trees
 const SPAWN_CLEAR := 140.0
 # Procedural placement rule: dens, shards and villages (starting ones and the ones scouts found) are never placed closer
@@ -18,12 +18,12 @@ const SPAWN_SAFE_DIST := 1000.0
 # New sprouts appear at random spots every SPROUT_MIN-SPROUT_MAX seconds, up to MAX_TREES tree spots.
 const SPROUT_MIN := 60.0
 const SPROUT_MAX := 120.0
-const MAX_TREES := 1500
+const MAX_TREES := 3000
 const SPROUT_PLAYER_CLEAR := 80.0 # don't plant right on top of the player (sprouts and boulders)
 
 # Boulders: BOULDER_COUNT at the start, then a new one every BOULDER_SPAWN_MIN-MAX seconds up to MAX_BOULDERS.
-const BOULDER_COUNT := 225
-const MAX_BOULDERS := 450
+const BOULDER_COUNT := 450
+const MAX_BOULDERS := 900
 const BOULDER_SPAWN_MIN := 60.0
 const BOULDER_SPAWN_MAX := 120.0
 const BOULDER_SPACING := 64.0 # minimum distance from any other tree or boulder
@@ -34,26 +34,26 @@ const CELL := 64.0 # spatial hash cell size (>= every spacing above)
 
 # Wild vegetable plants (from the farmin project): they grow in 3 stages (see plant.gd), and you
 # forage a ripe one for its vegetable. farmin has 24 on a small map; this world is much bigger.
-const WILD_START := 150 # at the start, in random growth stages
-const MAX_WILD := 300 # on the map at once
+const WILD_START := 300 # at the start, in random growth stages
+const MAX_WILD := 600 # on the map at once
 const WILD_SPAWN_MIN := 15.0 # seconds between new wild plants
 const WILD_SPAWN_MAX := 35.0
 const WILD_SPACING := 48.0 # minimum distance from any other tree, boulder or plant
 const PLANT_SCALE := 3.0
 
 # Bushes: young bush -> bush -> berry bush (see bush.gd).
-const BUSH_START := 300
-const MAX_BUSHES := 600
+const BUSH_START := 600
+const MAX_BUSHES := 1200
 const BUSH_SPAWN_MIN := 60.0 # seconds between new young bushes
 const BUSH_SPAWN_MAX := 120.0
 const BUSH_SPACING := 48.0
 # Burrows spawn rabbits (see burrow.gd). Burrows are only placed at the start of the game.
-const BURROW_COUNT := 50
+const BURROW_COUNT := 100
 const BURROW_SPACING := 80.0
 const BURROW_SCALE := 2.0
 const RABBIT_SCALE := 2.0
 # Dens spawn wolves (see den.gd). Dens are only placed at the start of the game.
-const DEN_COUNT := 20
+const DEN_COUNT := 40
 const DEN_SPACING := 160.0
 const DEN_SCALE := 2.0
 const WOLF_SCALE := 2.0
@@ -70,7 +70,7 @@ const GOLEM_SCALE := 3.5
 const SHARD_SCALE := 3.0
 const SHARD_POWERS := ["time", "sight"] # one shard each (see POWER_TEXT)
 const SHARD_DIST_MIN := 1800.0 # from the shrine
-const SHARD_DIST_MAX := 3000.0
+const SHARD_DIST_MAX := 5000.0
 const SHARD_SPACING := 1500.0 # from each other and from the starting villages
 const GOLEMS_PER_SHARD := 3
 const SHARD_CLEAR := 170.0 # nothing grows this close to a shard
@@ -215,6 +215,7 @@ func _ready() -> void:
 	var start_menu: Control = preload("res://start_menu.gd").new()
 	start_menu.spawned.connect(player.respawn) # the player appears at the shrine
 	layer.add_child(start_menu) # on top of everything: the world waits for Spawn
+	layer.add_child(preload("res://fps_label.gd").new()) # debug readout, always visible
 	add_child(layer)
 
 	_spawn_trees(player.position)
