@@ -55,6 +55,17 @@ func run() -> void:
 	golem.hit()
 	check(golem.cleared and get_nodes_in_group("drops").size() > drops_before, "a destroyed golem drops loot")
 
+	# Golems come back while the shard is there.
+	check(shard.live_golems() == main.GOLEMS_PER_SHARD - 1, "one golem is missing")
+	shard.spawn_left = 0.0
+	shard._process(0.1)
+	check(shard.live_golems() == main.GOLEMS_PER_SHARD, "a missing golem is replaced")
+	shard.spawn_left = 0.0
+	shard._process(0.1)
+	check(shard.live_golems() == main.GOLEMS_PER_SHARD, "but never more than %d" % main.GOLEMS_PER_SHARD)
+	var replacement: Node2D = shard.golems.back()
+	check(replacement.home == shard and replacement.is_in_group("golems"), "the new golem guards the shard")
+
 	# Taking a shard.
 	var power: String = shard.power
 	main.player.shard_target = shard

@@ -833,6 +833,8 @@ func _spawn_shards(spawn: Vector2) -> void:
 		shard.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		shard.scale = Vector2(SHARD_SCALE, SHARD_SCALE)
 		shard.position = at
+		shard.max_golems = GOLEMS_PER_SHARD
+		shard.golem_wanted.connect(func(s): _add_golem(s, s.position + Vector2.from_angle(randf() * TAU) * 85.0))
 		add_child(shard)
 		var spread := randf() * TAU
 		for i in GOLEMS_PER_SHARD:
@@ -858,6 +860,7 @@ func _add_golem(shard: Node2D, p: Vector2) -> Node2D:
 	golem.position = p
 	golem.died.connect(_on_animal_died)
 	add_child(golem)
+	shard.golems.append(golem)
 	return golem
 
 

@@ -44,7 +44,7 @@ boulder drops; they crumble when their shard is taken). Right-click a shard to t
 Powers are kept when the player dies. Tests: `tests/test_shards.gd`.
 
 Still open for the first slice: the ladder above has Time first and Sight second, but the player can take them in any
-order; no energy cost yet; NPCs just flee from golems; golems don't respawn.
+order; no energy cost yet; NPCs just flee from golems. A missing golem is replaced after 60-120 s while its shard is still there.
 
 # To-do
 - [ ] Decide the open questions above
