@@ -11,6 +11,9 @@ const TREE_H := 40
 const TREE_COUNT := 1125 # scattered over the whole world
 const TREE_SPACING := 56.0 # minimum distance between trees
 const SPAWN_CLEAR := 140.0
+# Procedural placement rule: dens, shards and villages (starting ones and the ones scouts found) are never placed closer
+# than this to the player's spawn point (the shrine).
+const SPAWN_SAFE_DIST := 1000.0
 
 # New sprouts appear at random spots every SPROUT_MIN-SPROUT_MAX seconds, up to MAX_TREES tree spots.
 const SPROUT_MIN := 60.0
@@ -440,19 +443,19 @@ func _spawn_trees(spawn: Vector2) -> void:
 		_add_bush(p, BushScript.Stage.BUSH)
 	for p in _scatter(rng, BURROW_COUNT, BURROW_SPACING, spawn):
 		_add_burrow(p) # rabbits only come out later, on the burrow's timer
-	for p in _scatter(rng, DEN_COUNT, DEN_SPACING, spawn):
+	for p in _scatter(rng, DEN_COUNT, DEN_SPACING, spawn, SPAWN_SAFE_DIST):
 		_add_den(p) # same for wolves
 
 
 ## Picks `count` random world positions, each at least `spacing` from everything already
 ## placed (trees and boulders) and SPAWN_CLEAR from the spawn point, and reserves them.
-func _scatter(rng: RandomNumberGenerator, count: int, spacing: float, spawn: Vector2) -> Array[Vector2]:
+func _scatter(rng: RandomNumberGenerator, count: int, spacing: float, spawn: Vector2, min_spawn_dist := SPAWN_CLEAR) -> Array[Vector2]:
 	var spots: Array[Vector2] = []
 	var attempts := 0
 	while spots.size() < count and attempts < count * 30:
 		attempts += 1
 		var p := Vector2(rng.randf_range(40, WORLD_SIZE.x - 40), rng.randf_range(90, WORLD_SIZE.y - 20))
-		if p.distance_to(spawn) < SPAWN_CLEAR or not _is_free(p, spacing):
+		if p.distance_to(spawn) < min_spawn_dist or not _is_free(p, spacing):
 			continue
 		_reserve(p)
 		spots.append(p)
@@ -797,7 +800,7 @@ func _spawn_folk(spawn: Vector2) -> void:
 		var d: Resource = Data.prop(species)
 		var at := WORLD_SIZE / 2.0
 		for attempt in 100:
-			at = spawn + Vector2.from_angle(randf() * TAU) * randf_range(d.start_distance.x, d.start_distance.y)
+			at = spawn + Vector2.from_angle(randf() * TAU) * randf_range(maxf(d.start_distance.x, SPAWN_SAFE_DIST), maxf(d.start_distance.y, SPAWN_SAFE_DIST))
 			if inner.has_point(at) and taken.all(func(t): return at.distance_to(t) > 1300.0):
 				break
 		taken.append(at)
@@ -820,7 +823,7 @@ func _spawn_shards(spawn: Vector2) -> void:
 		var at := Vector2.INF
 		for attempt in 200:
 			var p := spawn + Vector2.from_angle(randf() * TAU) * randf_range(SHARD_DIST_MIN, SHARD_DIST_MAX)
-			if inner.has_point(p) and _is_free(p, 110.0) and taken.all(func(t): return p.distance_to(t) > SHARD_SPACING):
+			if inner.has_point(p) and p.distance_to(spawn) >= SPAWN_SAFE_DIST and _is_free(p, 110.0) and taken.all(func(t): return p.distance_to(t) > SHARD_SPACING):
 				at = p
 				break
 		if at == Vector2.INF:
@@ -991,9 +994,14 @@ func _move_in(at: Vector2, village: int) -> void:
 
 # --- scouting parties ---------------------------------------------------------------------------------
 
-## A random waypoint anywhere inside the world (no distance limit).
+## A random waypoint anywhere inside the world, except near the player's spawn point (scouts found villages there).
 func _scout_point() -> Vector2:
-	return Vector2(randf_range(300, WORLD_SIZE.x - 300), randf_range(400, WORLD_SIZE.y - 300))
+	var p := Vector2.ZERO
+	for attempt in 50:
+		p = Vector2(randf_range(300, WORLD_SIZE.x - 300), randf_range(400, WORLD_SIZE.y - 300))
+		if p.distance_to(player.spawn_point) >= SPAWN_SAFE_DIST:
+			break
+	return p
 
 
 ## Every few seconds: villages that reached SCOUT_POP people send a party of SCOUT_PARTY of them scouting.

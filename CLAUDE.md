@@ -32,4 +32,6 @@ failing test blocks the deploy).
   limit how many NPCs work on a task (`LIMITS`).
 - Anything that differs by species lives in `data/props/<species>.tres` (`PropData.species` enum plus its fields: homes, costs,
   look, bone item, what it provokes...) and bones carry `ItemData.species`. Add a field there rather than an `if species == ...`.
+- Procedural placement rule: dens, shards and villages (starting ones and those founded by scouts) stay at least
+  `SPAWN_SAFE_DIST` (main.gd) from the player's spawn point. Keep it when adding new generated things of that kind.
 - UI is built in code under a CanvasLayer in `main.gd`; the HUD pieces live in `hud_group`.
