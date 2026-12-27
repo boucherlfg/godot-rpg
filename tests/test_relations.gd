@@ -96,3 +96,13 @@ func run() -> void:
 	rel.offend(v.village, "wolf")
 	check(v._find_enemy() == wolf, "a village hostile to wolves attacks the ones it sees")
 	wolf.queue_free()
+
+	# Creatures say what they are (PropData.species), and hostility is filed under it.
+	for id in ["villager", "goblin", "rabbit", "wolf", "skeleton"]:
+		check(main.Data.prop(id).species == id, "%s data names its species" % id)
+	var before_wolf: float = rel.creatures["wolf"].get(v.village, 0.0)
+	var den2: Node2D = get_nodes_in_group("dens")[0]
+	main._spawn_wolf(den2)
+	main.mark_hostile(v.village, den2.wolves.back())
+	check(rel.creatures["wolf"][v.village] < before_wolf, "an attack by a wolf is filed under wolves")
+	check(rel.creatures["skeleton"].get(v.village, 0.0) == 0.0, "and not under skeletons")

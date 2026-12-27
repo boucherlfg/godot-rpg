@@ -977,7 +977,9 @@ func _update_parties(delta: float) -> void:
 ## `creature` (a wolf or skeleton) attacked someone of `village`: the village's relation to that kind drops, and
 ## while it is hostile the village attacks every wolf (or every skeleton and grave) in sight. It calms down over time.
 func mark_hostile(village: int, creature: Node2D) -> void:
-	relations.offend(village, "skeleton" if creature.has_signal("buried") else "wolf") # (only skeletons bury)
+	var kind: String = creature.species
+	if kind == "wolf" or kind == "skeleton":
+		relations.offend(village, kind)
 
 
 ## A building or member of `village` was attacked: its people nearby fight the attacker.

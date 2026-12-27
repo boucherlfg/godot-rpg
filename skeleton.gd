@@ -26,6 +26,7 @@ const BASE_Y := -7.0
 
 var home: Node2D # its grave
 var diet := "" # eats nothing (animals have a diet so the player can feed them)
+var species: String = DATA.species
 var hp: int = DATA.hit_points
 var cleared := false
 var state := State.IDLE

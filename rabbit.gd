@@ -34,6 +34,7 @@ var friend: Node2D = null # the one who fed it
 var follow_off := _roll_follow_off() # where it stands around its friend (re-rolled each time it gets there)
 var follow_pause := 0.0
 var friendly_left := 0.0 # seconds it stays friendly (follows `friend`)
+var species: String = DATA.species
 var hp: int = DATA.hit_points
 var cleared := false # dead
 var state := State.IDLE

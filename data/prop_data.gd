@@ -5,6 +5,8 @@ extends Resource
 ## Tool needed to work on it ("axe", "pickaxe"); "none" means bare hands (foraging).
 @export_enum("none", "axe", "pickaxe") var tool_kind := "none"
 @export var hit_points := 1
+## What kind of creature it is ("none" for props that aren't creatures); lets the code tell creatures apart.
+@export_enum("none", "villager", "goblin", "rabbit", "wolf", "skeleton") var species := "none"
 ## What it drops when finished. Entries: {"item": id, "min": int, "max": int, "chance": 0..1}.
 ## The item id "@veg" stands for the vegetable of the plant that was foraged.
 @export var drops: Array = []

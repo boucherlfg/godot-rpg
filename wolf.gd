@@ -36,6 +36,7 @@ var follow_off := _roll_follow_off() # where it stands around its friend (re-rol
 var follow_pause := 0.0
 var friendly_left := 0.0 # seconds it stays friendly (follows `friend`)
 var state := State.IDLE
+var species: String = DATA.species
 var hp: int = DATA.hit_points
 var cleared := false # dead
 var dest := Vector2.ZERO

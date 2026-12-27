@@ -76,6 +76,7 @@ var party := -1 # the scout party it is in (-1: none)
 var scout_off := Vector2.from_angle(randf() * TAU) * randf_range(10.0, 50.0)
 var diet := "" # not fed by the player
 var stock := {} # item id -> count carried
+var species := "villager" # what kind of creature it is (see PropData.species)
 var max_hp := 6
 var hp := 6
 var build_speed := 1.0 # goblins build faster
@@ -116,6 +117,7 @@ func setup(f: String, v: int) -> void:
 	home_group = "houses" if f == "villager" else "tents"
 	texture = SHEETS[f]
 	add_to_group(f + "s")
+	species = Data.prop(f).species
 	max_hp = Data.prop(f).hit_points
 	hp = max_hp
 	build_speed = 1.6 if f == "goblin" else 1.0
@@ -733,7 +735,7 @@ func _fight(delta: float) -> bool:
 
 ## A village that has just killed a skeleton which attacked it goes on to destroy the skeleton's grave.
 func _after_kill(victim: Node2D) -> void:
-	if village < 0 or not victim.has_signal("buried") or not world.relations.hostile(village, "skeleton"): # (only skeletons bury)
+	if village < 0 or victim.get("species") != "skeleton" or not world.relations.hostile(village, "skeleton"):
 		return
 	var grave: Node2D = victim.home
 	if not is_instance_valid(grave) or grave.cleared:
