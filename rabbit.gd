@@ -113,10 +113,8 @@ func _find_food() -> Node2D:
 	var best: Node2D = null
 	var best_d := SEEK_RANGE * SEEK_RANGE
 	for d in get_tree().get_nodes_in_group("drops"):
-		if Data.item(d.item).food != "plant":
-			continue
 		var sq := position.distance_squared_to(d.position)
-		if sq < best_d:
+		if sq < best_d and Data.item(d.item).food == "plant": # (distance first: it is far cheaper than the data lookup)
 			best_d = sq
 			best = d
 	if best != null:
@@ -124,10 +122,8 @@ func _find_food() -> Node2D:
 	best_d = SEEK_RANGE * SEEK_RANGE
 	for group in ["plants", "berry_bushes"]:
 		for n in get_tree().get_nodes_in_group(group):
-			if group == "plants" and not n.is_ripe():
-				continue
 			var sq := position.distance_squared_to(n.position)
-			if sq < best_d:
+			if sq < best_d and not (group == "plants" and not n.is_ripe()):
 				best_d = sq
 				best = n
 	return best

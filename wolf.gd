@@ -128,10 +128,8 @@ func _find_food() -> Node2D:
 	var best: Node2D = null
 	var best_d := SEEK_RANGE * SEEK_RANGE
 	for d in get_tree().get_nodes_in_group("drops"):
-		if Data.item(d.item).food != "meat":
-			continue
 		var sq := position.distance_squared_to(d.position)
-		if sq < best_d:
+		if sq < best_d and Data.item(d.item).food == "meat": # (distance first: it is far cheaper than the data lookup)
 			best_d = sq
 			best = d
 	if best != null:
@@ -151,14 +149,15 @@ func _jitter_victim() -> Node2D:
 	var best: Node2D = null
 	var best_d := JITTER_RANGE * JITTER_RANGE
 	for n in get_tree().get_nodes_in_group("living"):
-		if n == self or n.is_in_group("wolves") or not n.has_method("hit") and not n.has_method("take_hit"):
+		var sq := position.distance_squared_to(n.position)
+		if sq >= best_d or n == self: # (distance first: most of them are far away)
+			continue
+		if n.is_in_group("wolves") or not n.has_method("hit") and not n.has_method("take_hit"):
 			continue
 		if (n == friend and is_friendly()) or _offers_food(n):
 			continue
-		var sq := position.distance_squared_to(n.position)
-		if sq < best_d:
-			best_d = sq
-			best = n
+		best_d = sq
+		best = n
 	return best
 
 
