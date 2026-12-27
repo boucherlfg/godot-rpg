@@ -8,9 +8,19 @@ god, shards of their powers are scattered in the world and guarded by living roc
 (a god-sim progression). It is **not started**: read that note before working on anything related (powers, shards, boulders
 as guardians, unlocking the time/explore buttons), and keep its open questions and to-do list up to date.
 
+## Workflow (follow it for every change)
+1. **Add tests for every new feature** (and for bug fixes where practical): a `tests/test_*.gd` extending
+   `tests/test_base.gd`. Run `GODOT=/path/to/godot tests/run.sh` and make sure everything passes before pushing.
+2. **Push to `main` when you are done**, without asking (also push the session's development branch if one is assigned).
+   Pushing to `main` deploys the game.
+3. **Check the workflow in parallel**: after pushing, watch the "Build and deploy" run (`gh run list --limit 1`, or
+   `gh run view <id>`) in the background, for example with a Bash call using `run_in_background` or a Monitor until-loop,
+   while you carry on with the next task or reply. Do not block on it. If it fails (tests included), read the failing
+   step's log, fix it and push again; report the final result to the user.
+
 ## Tests
-`GODOT=/path/to/godot tests/run.sh` runs the headless tests in `tests/` (they also run in the deploy workflow). Add a
-`tests/test_*.gd` extending `tests/test_base.gd` for new behaviour.
+`tests/run.sh` runs the headless tests in `tests/` (they also run in the deploy workflow, before the export, and a
+failing test blocks the deploy).
 
 ## Code notes
 - Strict inference: `:=` from a Variant fails, use explicit types. Items, props and recipes are data (`data/**/*.tres`, ids listed in `data/data.gd` for recipes).
