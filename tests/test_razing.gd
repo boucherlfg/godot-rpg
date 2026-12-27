@@ -32,7 +32,22 @@ func run() -> void:
 		v._fight(0.01)
 	check(grave.cleared or not is_instance_valid(grave), "the grave is destroyed")
 
-	# A skeleton that never attacked the village: its grave is left alone.
+	# While the alert lasts, every skeleton and grave in sight is a target, and it wears off.
+	check(main.skeleton_alert_on(v.village), "an attack by a skeleton puts the village on alert")
+	var third := _skeleton_at(base + Vector2(0, 300))
+	v.position = third.position + Vector2(40, 0)
+	check(v._find_enemy() == third, "an alerted village attacks any skeleton in sight, not only the attacker")
+	third.cleared = true
+	check(v._find_enemy() == third.home, "and then any grave in sight")
+	main._decay_alerts(main.SKELETON_ALERT_TIME + 1.0)
+	check(not main.skeleton_alert_on(v.village) and v._find_enemy() == null, "once the alert wears off they are left alone again")
+	main.mark_hostile(v.village, third)
+	main.skeleton_alert[v.village] = 5.0
+	main._decay_alerts(6.0)
+	check(not main.skeleton_alert_on(v.village), "the alert counts down")
+	main.skeleton_alert.clear()
+
+	# A skeleton killed when there is no alert: its grave is left alone.
 	var other := _skeleton_at(base + Vector2(900, 0))
 	var other_grave: Node2D = other.home
 	v.raze = null
@@ -41,5 +56,5 @@ func run() -> void:
 	v._begin_fight(other)
 	v.swing_left = 0.0
 	v._fight(0.01)
-	check(other.cleared and v.raze == null, "a skeleton that was not hostile to the village does not get its grave razed")
+	check(other.cleared and v.raze == null, "without an alert the grave is not razed")
 	check(not other_grave.cleared, "that grave stays")

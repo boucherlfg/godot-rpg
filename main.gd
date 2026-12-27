@@ -70,6 +70,7 @@ const GOBLIN_START := 3
 const MAX_VILLAGERS := 14 # per village
 # A village with SCOUT_POP people sends SCOUT_PARTY of them to scout the map. Scouts attack the villages they find;
 # the survivors found a new village after PARTY_TIME seconds. A village sends the next party SCOUT_COOLDOWN later.
+const SKELETON_ALERT_TIME := 120.0
 const NECRO_CHANCE := 0.35 # chance that a newly founded village has a necromancer
 const SCOUT_POP := 10
 const SCOUT_PARTY := 5
@@ -128,6 +129,7 @@ var boulder_left := randf_range(BOULDER_SPAWN_MIN, BOULDER_SPAWN_MAX)
 var bush_left := randf_range(BUSH_SPAWN_MIN, BUSH_SPAWN_MAX)
 var wild_left := randf_range(WILD_SPAWN_MIN, WILD_SPAWN_MAX)
 var next_village := 0
+var skeleton_alert := {} # village id -> seconds left of its war on skeletons and graves
 var village_species := {} # village id -> "villager" / "goblin"
 var move_in_left := {} # village id -> seconds until the next newcomer
 var scout_cd := {} # village id -> seconds until it may send scouts again
@@ -974,8 +976,24 @@ func _update_parties(delta: float) -> void:
 			parties.erase(id)
 
 
-## `creature` (a wolf or skeleton) attacked someone of `village`: the village attacks it on sight from now on.
+## Whether `village` is currently at war with the skeletons (one attacked it recently).
+func skeleton_alert_on(village: int) -> bool:
+	return skeleton_alert.get(village, 0.0) > 0.0
+
+
+func _decay_alerts(delta: float) -> void:
+	for v in skeleton_alert.keys():
+		skeleton_alert[v] -= delta
+		if skeleton_alert[v] <= 0.0:
+			skeleton_alert.erase(v)
+
+
+## `creature` (a wolf or skeleton) attacked someone of `village`. A wolf is attacked on sight from now on; a skeleton
+## sets the whole village against all skeletons and graves in sight for SKELETON_ALERT_TIME seconds (renewed by every attack).
 func mark_hostile(village: int, creature: Node2D) -> void:
+	if "home" in creature: # a skeleton
+		skeleton_alert[village] = SKELETON_ALERT_TIME
+		return
 	var a: Array = creature.get_meta("hostile_to", [])
 	if not a.has(village):
 		a.append(village)
@@ -1019,6 +1037,7 @@ func _process(delta: float) -> void:
 			var homes := _built_homes(v)
 			if not homes.is_empty():
 				_move_in(homes.pick_random().position, v)
+	_decay_alerts(delta)
 	_check_scouts(delta)
 	_update_parties(delta)
 	shed_check_left -= delta

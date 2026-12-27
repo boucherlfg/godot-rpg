@@ -671,12 +671,18 @@ func _find_enemy() -> Node2D:
 		if best != null:
 			return best
 	best_d = SIGHT * SIGHT
-	for g in ["wolves", "skeletons"]: # creatures that attacked its village
-		for n in get_tree().get_nodes_in_group(g):
-			var sq := position.distance_squared_to(n.position)
-			if sq < best_d and not n.cleared and n.get_meta("hostile_to", []).has(village) and _open(n, Task.FIGHT):
-				best_d = sq
-				best = n
+	for n in get_tree().get_nodes_in_group("wolves"): # wolves that attacked its village
+		var sq := position.distance_squared_to(n.position)
+		if sq < best_d and not n.cleared and n.get_meta("hostile_to", []).has(village) and _open(n, Task.FIGHT):
+			best_d = sq
+			best = n
+	if world.skeleton_alert_on(village): # skeletons attacked it: every skeleton and grave in sight is a target until it calms down
+		for g in ["skeletons", "graves"]:
+			for n in get_tree().get_nodes_in_group(g):
+				var sq := position.distance_squared_to(n.position)
+				if sq < best_d and not n.cleared and _open(n, Task.FIGHT):
+					best_d = sq
+					best = n
 	if best != null:
 		return best
 	var pl: Node2D = world.player
@@ -728,7 +734,7 @@ func _fight(delta: float) -> bool:
 
 ## A village that has just killed a skeleton which attacked it goes on to destroy the skeleton's grave.
 func _after_kill(victim: Node2D) -> void:
-	if village < 0 or not ("home" in victim) or not victim.get_meta("hostile_to", []).has(village): # (only skeletons have a home grave)
+	if village < 0 or not ("home" in victim) or not world.skeleton_alert_on(village): # (only skeletons have a home grave)
 		return
 	var grave: Node2D = victim.home
 	if not is_instance_valid(grave) or grave.cleared:
