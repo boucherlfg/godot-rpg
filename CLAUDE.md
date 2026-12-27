@@ -11,9 +11,13 @@ as guardians, unlocking the time/explore buttons), and keep its open questions a
 ## Workflow (follow it for every change)
 1. **Add tests for every new feature** (and for bug fixes where practical): a `tests/test_*.gd` extending
    `tests/test_base.gd`. Run `GODOT=/path/to/godot tests/run.sh` and make sure everything passes before pushing.
-2. **Push to `main` when you are done**, without asking (also push the session's development branch if one is assigned).
+2. **Update the existing tests when a feature changes.** If you change how something already in the game behaves
+   (a rule, a number, a cost, an input), find the tests that cover it and change them to match the new behaviour in the
+   same commit, so the suite always describes the game as it is. Never skip, delete or loosen a test just to make it
+   pass: a failing test after a change means either the code or the test is out of date, so work out which.
+3. **Push to `main` when you are done**, without asking (also push the session's development branch if one is assigned).
    Pushing to `main` deploys the game.
-3. **Check the workflow in parallel**: after pushing, watch the "Build and deploy" run (`gh run list --limit 1`, or
+4. **Check the workflow in parallel**: after pushing, watch the "Build and deploy" run (`gh run list --limit 1`, or
    `gh run view <id>`) in the background, for example with a Bash call using `run_in_background` or a Monitor until-loop,
    while you carry on with the next task or reply. Do not block on it. If it fails (tests included), read the failing
    step's log, fix it and push again; report the final result to the user.
