@@ -16,12 +16,27 @@ func run() -> void:
 	rel._process(60.0)
 	check(not rel.hostile(v.village) and rel.value[v.village] <= 0.0, "the relation recovers by itself, up to neutral")
 	rel.offend(v.village)
+	rel.improve(v.village, 10.0)
+	check(rel.value[v.village] == -15.0, "a favour softens a grudge")
+	rel.reset()
+	rel.improve(v.village, 10.0)
+	check(rel.value[v.village] == 10.0 and not rel.friendly(v.village), "a favour raises the relation above neutral")
+	rel.improve(v.village, 20.0)
+	check(rel.friendly(v.village), "enough favours make the village a friend")
 	rel.improve(v.village, 1000.0)
-	check(rel.value[v.village] == 0.0, "feeding and helping never push a relation above neutral")
+	check(rel.value[v.village] == 100.0, "the relation stops at its maximum")
+	rel.offend(v.village)
+	check(rel.value[v.village] == 75.0 and not rel.hostile(v.village), "a friend forgives a hit")
+	rel._process(100.0)
+	check(rel.value[v.village] < 75.0 and rel.value[v.village] > 0.0, "friendship slowly fades towards neutral")
+	rel.reset()
 	rel.offend(v.village)
 	rel.offend(g.village)
 	rel.reset()
 	check(not rel.hostile(v.village) and not rel.hostile(g.village), "reset forgives everyone")
+	rel.improve(g.village, 50.0)
+	rel.reset()
+	check(not rel.friendly(g.village), "and forgets friendships too")
 	check(player.died.is_connected(rel.reset), "the player's death resets every grudge")
 
 	# On-sight fights.
@@ -38,3 +53,22 @@ func run() -> void:
 	v.party = 12345
 	check(v._find_enemy() == g, "a scout party attacks another village on sight")
 	v.party = -1
+
+	# Feeding and helping to build raise the relation, for villagers and goblins alike.
+	main.player.attack_tool = "berry"
+	for npc in [v, g]:
+		var species: String = npc.faction
+		rel.reset()
+		var before: float = rel.value.get(npc.village, 0.0)
+		npc.feed(main.player)
+		check(rel.value[npc.village] > before, "feeding a %s raises its village's relation" % species)
+		var site = main.add_chest(main.player.position + Vector2(200, 0), npc.village)
+		main.player.build_target = site
+		var before_build: float = rel.value[npc.village]
+		main.player._help_build(0.5)
+		check(rel.value[npc.village] > before_build, "helping a %s village build raises its relation" % species)
+		main.player.build_target = null
+		site.queue_free()
+		rel.reset()
+		rel.improve(npc.village, 30.0)
+		check(rel.friendly(npc.village), "a %s village can become a friend" % species)

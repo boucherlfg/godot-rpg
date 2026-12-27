@@ -131,6 +131,8 @@ func tooltip_title() -> String:
 		extra += ", hungry"
 	if world.relations.hostile(village):
 		extra += ", hostile to you"
+	elif world.relations.friendly(village):
+		extra += ", friendly to you"
 	return "%s of village %d (%s, %s%s)" % [faction.capitalize(), village + 1, Health.label(hp, max_hp), what, extra]
 
 
