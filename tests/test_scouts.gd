@@ -51,7 +51,9 @@ func run() -> void:
 	main._update_parties(0.1)
 	check(not main.parties.has(id), "the party is dissolved")
 	check(main.village_species.size() == villages_before + 1, "a new village exists")
-	var nv: int = members[0].village
+	var nv := -1
+	for m in members:
+		nv = maxi(nv, m.village) # (a founder may have turned into a necromancer, who has no village)
 	check(nv != v and main.village_species[nv] == species, "the founders belong to a new village of the same species")
 	for m in members:
-		check(m.village == nv and m.party == -1, "every founder joined the new village and stopped scouting")
+		check((m.village == nv or m.necromancer) and m.party == -1, "every founder joined the new village (or became a loner necromancer) and stopped scouting")

@@ -38,6 +38,7 @@ const HUMANOID_BONES := ["bone_villager", "bone_goblin"] # what a necromancer ca
 const NECRO_SIGHT := 1400.0 # a necromancer spots bones this far away
 const NECRO_ROAM_MIN := 500.0 # and roams the world in hops of this length
 const NECRO_ROAM_MAX := 1200.0
+const RAZE_RANGE := 700.0 # after killing a skeleton that attacked the village, nearby kin go and destroy its grave
 const NECRO_HP := 3 # necromancers are not fighters: frail...
 const NECRO_SWING := 1.8 # ...slow...
 const NECRO_HIT_CHANCE := 0.5 # ...and half of their blows miss
@@ -81,6 +82,7 @@ var build_speed := 1.0 # goblins build faster
 var claimed: Node = null # the target this NPC has a reservation on
 var want_item := "" # what a chest trip is for
 var want_n := 1
+var raze: Node2D = null # the grave of a skeleton the village just killed: destroyed next
 var grudge: Node2D = null # a necromancer fights back against the player who hit it
 var necromancer := false # walks the world turning humanoid bones into graves instead of doing village work
 var last_attacker: Node2D = null # who hit it last (to see what kills them)
@@ -368,6 +370,12 @@ func _decide() -> void:
 	if hungry and _food_count() > 0:
 		_start(Task.EAT)
 		return
+	if raze != null and not hungry: # finish the job: destroy the grave of the skeleton it just killed
+		var grave := raze
+		raze = null
+		if is_instance_valid(grave) and not grave.cleared and _open(grave, Task.FIGHT):
+			_begin_fight(grave)
+			return
 	if (hungry or _food_count() < FOOD_WANT) and _seek_food():
 		return
 	if necromancer:
@@ -711,9 +719,23 @@ func _fight(delta: float) -> bool:
 		else:
 			if target.has_method("attacked_by"):
 				target.attacked_by(self)
+			var skeleton := target
 			if target.hit():
+				_after_kill(skeleton)
 				_rest(0.6)
 	return false
+
+
+## A village that has just killed a skeleton which attacked it goes on to destroy the skeleton's grave.
+func _after_kill(victim: Node2D) -> void:
+	if village < 0 or not ("home" in victim) or not victim.get_meta("hostile_to", []).has(village): # (only skeletons have a home grave)
+		return
+	var grave: Node2D = victim.home
+	if not is_instance_valid(grave) or grave.cleared:
+		return
+	for m in get_tree().get_nodes_in_group("v%d" % village):
+		if not m.cleared and m.position.distance_squared_to(grave.position) < RAZE_RANGE * RAZE_RANGE:
+			m.raze = grave
 
 
 # --- acting ----------------------------------------------------------------------------------------
