@@ -38,6 +38,9 @@ const HUMANOID_BONES := ["bone_villager", "bone_goblin"] # what a necromancer ca
 const NECRO_SIGHT := 1400.0 # a necromancer spots bones this far away
 const NECRO_ROAM_MIN := 500.0 # and roams the world in hops of this length
 const NECRO_ROAM_MAX := 1200.0
+const NECRO_HP := 3 # necromancers are not fighters: frail...
+const NECRO_SWING := 1.8 # ...slow...
+const NECRO_HIT_CHANCE := 0.5 # ...and half of their blows miss
 
 const SPEED := 85.0
 const FLEE_SPEED := 120.0
@@ -78,6 +81,7 @@ var build_speed := 1.0 # goblins build faster
 var claimed: Node = null # the target this NPC has a reservation on
 var want_item := "" # what a chest trip is for
 var want_n := 1
+var grudge: Node2D = null # a necromancer fights back against the player who hit it
 var necromancer := false # walks the world turning humanoid bones into graves instead of doing village work
 var last_attacker: Node2D = null # who hit it last (to see what kills them)
 var cleared := false # dead
@@ -176,6 +180,10 @@ func attacked_by(attacker: Node2D) -> void:
 	last_attacker = attacker
 	if attacker.is_in_group("player"):
 		world.relations.offend(village)
+		if necromancer: # it hits back whatever its village thinks (feebly)
+			grudge = attacker
+			if task != Task.FIGHT:
+				_begin_fight(attacker)
 	elif attacker.is_in_group("folk") or attacker.is_in_group("wolves") or attacker.is_in_group("skeletons"):
 		if attacker.is_in_group("folk"):
 			if party != -1:
@@ -316,6 +324,8 @@ func join_party(id: int) -> void:
 func become_necromancer() -> void:
 	necromancer = true
 	self_modulate = Color(0.75, 0.5, 1.0)
+	max_hp = mini(max_hp, NECRO_HP)
+	hp = mini(hp, max_hp)
 
 
 ## A necromancer goes for the nearest humanoid bone it can see, else roams to somewhere far off.
@@ -673,7 +683,7 @@ func _enemy_ok() -> bool:
 	if not is_instance_valid(target) or target.is_queued_for_deletion():
 		return false
 	if target.is_in_group("player"):
-		return not target.dead and world.relations.hostile(village)
+		return not target.dead and (world.relations.hostile(village) or target == grudge)
 	return not target.cleared
 
 
@@ -687,9 +697,11 @@ func _fight(delta: float) -> bool:
 		return true
 	swing_left -= delta
 	if swing_left <= 0.0:
-		swing_left = SWING
+		swing_left = NECRO_SWING if necromancer else SWING
 		lean = 0.3
-		if target.is_in_group("player"):
+		if necromancer and randf() > NECRO_HIT_CHANCE:
+			pass # it misses
+		elif target.is_in_group("player"):
 			target.take_hit(position, 1, self)
 		else:
 			if target.has_method("attacked_by"):

@@ -61,3 +61,27 @@ func run() -> void:
 			break
 	Engine.time_scale = 1.0
 	check(get_nodes_in_group("graves").size() == graves_before + 1, "the bone became a grave")
+
+	# Necromancers fight back, but feebly.
+	check(n.max_hp <= n.NECRO_HP and n.hp <= n.NECRO_HP, "a necromancer is frail")
+	for f in get_nodes_in_group("folk"):
+		f._release()
+	n._rest(0.1)
+	n.position = main.player.position + Vector2(0, 700)
+	var raider = get_nodes_in_group("goblins")[0]
+	raider.position = n.position + Vector2(20, 0)
+	n.attacked_by(raider)
+	check(n.task == n.Task.FIGHT and n.target == raider, "a necromancer hits back at whoever attacks it")
+	n.swing_left = 0.0
+	n._fight(0.01)
+	check(n.swing_left == n.NECRO_SWING and n.NECRO_SWING > n.SWING, "its blows come slower than a fighter's")
+
+	var rel = main.relations
+	rel.reset()
+	rel.improve(n.village, 100.0)
+	main.player.dead = false
+	main.player.position = n.position + Vector2(20, 0)
+	n._rest(0.1)
+	n.attacked_by(main.player)
+	check(not rel.hostile(n.village), "(a friendly village stays friendly after one hit)")
+	check(n.task == n.Task.FIGHT and n.target == main.player and n._enemy_ok(), "a necromancer fights back against the player who hit it")
