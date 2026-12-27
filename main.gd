@@ -70,6 +70,7 @@ const GOBLIN_START := 3
 const MAX_VILLAGERS := 14 # per village
 # A village with SCOUT_POP people sends SCOUT_PARTY of them to scout the map. Scouts attack the villages they find;
 # the survivors found a new village after PARTY_TIME seconds. A village sends the next party SCOUT_COOLDOWN later.
+const NECRO_CHANCE := 0.35 # chance that a newly founded village has a necromancer
 const SCOUT_POP := 10
 const SCOUT_PARTY := 5
 const SCOUT_SPACING := 160.0 # radius of the ring the scouts spread out on
@@ -101,7 +102,6 @@ const VillagerScript := preload("res://villager.gd")
 const HouseScript := preload("res://house.gd")
 const FarmScript := preload("res://farm.gd")
 const ChestScript := preload("res://chest.gd")
-const CemeteryScript := preload("res://cemetery.gd")
 
 # Trees shed leaves, branches, berries or acorns within 1 m (= one 64px tile) every 60-120 s.
 const METER := 64.0
@@ -628,7 +628,7 @@ func _grave_spot(p: Vector2) -> Vector2:
 
 
 ## A grave appears at p (a buried bone), snapped to the grave grid when possible. `exact` skips the snapping
-## (cemetery plots are already on the grid).
+## (an already snapped spot).
 func _add_grave(p: Vector2, exact := false) -> Node2D:
 	var grave := GraveScript.new()
 	grave.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -838,23 +838,13 @@ func add_chest(p: Vector2, village: int) -> Node2D:
 	return chest
 
 
-## A cemetery zone of the faction at p.
-func add_cemetery(p: Vector2, village: int) -> Node2D:
-	var cem := CemeteryScript.new()
-	cem.village = village
-	cem.position = (p / GRAVE_GRID).round() * GRAVE_GRID # so its plots lie on the grave grid
-	_reserve(cem.position)
-	add_child(cem)
-	for i in cem.CELLS:
-		_reserve(cem.cell_pos(i))
-	return cem
-
-
-## An NPC buries a bone at p in a cemetery: a normal grave, so it raises skeletons too.
+## A necromancer turns the bone at p into a grave (so it raises a skeleton too), on the grave grid. Null when
+## there are already too many graves around.
 func bury_bone(p: Vector2) -> Node2D:
-	if not grave_room(p):
-		return null # too many graves around: the bone is not buried
-	return _add_grave(p, true)
+	var spot := _grave_spot(p)
+	if not grave_room(p) or not grave_room(spot):
+		return null
+	return _add_grave(spot, true)
 
 
 func add_farm(p: Vector2, village: int) -> Node2D:
@@ -979,6 +969,8 @@ func _update_parties(delta: float) -> void:
 			var v := new_village(party["species"])
 			for m in party["members"]:
 				m.change_village(v)
+			if randf() < NECRO_CHANCE: # one of the founders may turn to necromancy
+				party["members"].pick_random().become_necromancer()
 			parties.erase(id)
 
 

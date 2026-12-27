@@ -1,0 +1,63 @@
+extends "res://tests/test_base.gd"
+## Bones crumble after a minute, ordinary villagers leave them alone, new villages may get a necromancer,
+## and a necromancer turns humanoid bones into graves.
+
+const DropScript := preload("res://drop.gd")
+
+
+func _bone(at: Vector2, kind := "bone_villager") -> Node2D:
+	var d := DropScript.new()
+	d.item = kind
+	d.position = at
+	main.add_child(d)
+	return d
+
+
+func run() -> void:
+	check(get_nodes_in_group("cemeteries").is_empty(), "no cemeteries exist")
+	var folk := get_nodes_in_group("villagers")
+	check(folk.size() >= 2, "there are villagers to work with")
+
+	var b := _bone(main.player.position + Vector2(300, 0))
+	check(b.lifetime == 60.0, "a bone gets a one minute lifetime")
+	var rabbit_bone := _bone(main.player.position + Vector2(320, 0), "bone_rabbit")
+	check(rabbit_bone.lifetime == 60.0, "so does every species' bone")
+	var log := DropScript.new()
+	log.item = "log"
+	main.add_child(log)
+	check(log.lifetime == INF, "other items are unaffected")
+
+	var v = folk[0]
+	var near := _bone(v.position + Vector2(20, 0))
+	v._pickup_floor()
+	check(v.target != near, "a villager does not pick bones up to bury them")
+
+	# New villages sometimes get a necromancer.
+	var found := false
+	for i in 80:
+		var a = folk[0]
+		var c = folk[1]
+		a.party = 900 + i
+		c.party = 900 + i
+		main.parties[900 + i] = {"village": a.village, "species": "villager", "left": 0.0, "alerted": false, "dest": Vector2.ZERO, "members": [a, c]}
+		main._update_parties(0.1)
+		if a.necromancer or c.necromancer:
+			found = true
+			break
+	check(found, "founding a village can turn a founder into a necromancer")
+
+	# A necromancer raises a grave from a humanoid bone.
+	var n = folk[0] if folk[0].necromancer else folk[1]
+	n.hunger_left = 1000.0
+	n.position = main.player.position + Vector2(0, 400)
+	var bone := _bone(n.position + Vector2(150, 0))
+	var graves_before := get_nodes_in_group("graves").size()
+	n._necromancer_step()
+	check(n.task == n.Task.RAISE and n.target == bone, "a necromancer heads for a humanoid bone")
+	Engine.time_scale = 10.0
+	for i in 400:
+		await process_frame
+		if not is_instance_valid(bone) or bone.is_queued_for_deletion():
+			break
+	Engine.time_scale = 1.0
+	check(get_nodes_in_group("graves").size() == graves_before + 1, "the bone became a grave")

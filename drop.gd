@@ -4,6 +4,7 @@ extends Sprite2D
 
 const PICKUP_DELAY := 0.5
 const FADE_TIME := 5.0
+const BONE_LIFETIME := 60.0 # bones nobody takes crumble away after a minute
 
 var item := "log"
 var count := 1 # a stack dropped from the inventory can hold several
@@ -13,6 +14,8 @@ var age := 0.0
 
 
 func _ready() -> void:
+	if item.begins_with("bone_"):
+		lifetime = minf(lifetime, BONE_LIFETIME)
 	var atlas := AtlasTexture.new()
 	atlas.atlas = preload("res://assets/items.png")
 	atlas.region = Rect2(preload("res://inventory.gd").icon_index(item) * 16, 0, 16, 16)

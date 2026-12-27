@@ -16,7 +16,7 @@ extends Sprite2D
 signal died(villager: Node2D, prop_id: String)
 
 
-enum Task { IDLE, WALK, EAT, CHOP, MINE, HUNT, FORAGE, PICKUP, BUILD, PLANT, FLEE, FIGHT, WITHDRAW, DEPOSIT, BURY, SCOUT }
+enum Task { IDLE, WALK, EAT, CHOP, MINE, HUNT, FORAGE, PICKUP, BUILD, PLANT, FLEE, FIGHT, WITHDRAW, DEPOSIT, RAISE, SCOUT }
 
 const SHEETS := {"villager": preload("res://assets/villager.png"), "goblin": preload("res://assets/goblin.png")}
 const Health := preload("res://health.gd")
@@ -24,10 +24,9 @@ const Data := preload("res://data/data.gd")
 const House := preload("res://house.gd")
 const Farm := preload("res://farm.gd")
 const Chest := preload("res://chest.gd")
-const Cemetery := preload("res://cemetery.gd")
 ## How many NPCs may work on the same target at once (anything not listed is unlimited).
 const LIMITS := {Task.PICKUP: 1, Task.CHOP: 1, Task.MINE: 2, Task.HUNT: 2, Task.FORAGE: 1, Task.BUILD: 2,
-		Task.FIGHT: 3, Task.WITHDRAW: 1, Task.DEPOSIT: 1}
+		Task.FIGHT: 3, Task.WITHDRAW: 1, Task.DEPOSIT: 1, Task.RAISE: 1}
 ## What it keeps for building and eating; the rest of what it carries goes into a chest.
 const KEEP := {"log": 4, "rock": 3, "branch": 4}
 const FOOD_KEEP := 3
@@ -35,8 +34,10 @@ const STORE_MIN := 4 # it goes to a chest when carrying this many surplus items
 const MAX_CHESTS := 3
 const PICKUP_RANGE := 500.0
 const SCOUT_SIGHT := 450.0 # scouts spot other villages this far away
-const CEMETERY_MIN := 700.0 # cemeteries are marked out this far from the homes
-const CEMETERY_MAX := 1000.0
+const HUMANOID_BONES := ["bone_villager", "bone_goblin"] # what a necromancer can turn into a grave
+const NECRO_SIGHT := 1400.0 # a necromancer spots bones this far away
+const NECRO_ROAM_MIN := 500.0 # and roams the world in hops of this length
+const NECRO_ROAM_MAX := 1200.0
 
 const SPEED := 85.0
 const FLEE_SPEED := 120.0
@@ -59,7 +60,7 @@ const LABELS := {
 	Task.IDLE: "resting", Task.WALK: "wandering", Task.EAT: "eating", Task.CHOP: "chopping wood",
 	Task.MINE: "breaking rocks", Task.HUNT: "hunting", Task.FORAGE: "foraging", Task.PICKUP: "gathering",
 	Task.BUILD: "building", Task.PLANT: "planting", Task.FLEE: "running away", Task.FIGHT: "fighting",
-	Task.WITHDRAW: "fetching supplies", Task.DEPOSIT: "storing goods", Task.BURY: "burying bones", Task.SCOUT: "scouting",
+	Task.WITHDRAW: "fetching supplies", Task.DEPOSIT: "storing goods", Task.RAISE: "raising a grave", Task.SCOUT: "scouting",
 }
 
 var world: Node2D # main: finds build spots, adds houses and farms
@@ -77,7 +78,7 @@ var build_speed := 1.0 # goblins build faster
 var claimed: Node = null # the target this NPC has a reservation on
 var want_item := "" # what a chest trip is for
 var want_n := 1
-var bury_block := 0.0 # seconds before it tries to bury again after a failure
+var necromancer := false # walks the world turning humanoid bones into graves instead of doing village work
 var last_attacker: Node2D = null # who hit it last (to see what kills them)
 var cleared := false # dead
 var task := Task.IDLE
@@ -124,6 +125,8 @@ func tooltip_title() -> String:
 	if task == Task.BUILD and is_instance_valid(target):
 		what = "building a " + ("farm" if target.is_in_group("farms") else House.NAMES[faction].to_lower())
 	var extra := ""
+	if necromancer:
+		extra += ", necromancer"
 	if hunger_left <= 0.0:
 		extra += ", hungry"
 	if world.relations.hostile(village):
@@ -299,13 +302,39 @@ func scout() -> void:
 
 ## Joins a scout party: leaves whatever it was doing and goes scouting.
 func join_party(id: int) -> void:
-	if (task == Task.PLANT or task == Task.BURY) and is_instance_valid(target):
+	if task == Task.PLANT and is_instance_valid(target):
 		target.claims[cell] = null
 	party = id
 	scout()
 
 
 ## The party settles: the NPC now belongs to a new village (a new faction).
+## One of the founders of a new village turns to necromancy: it no longer does village work and walks the world
+## turning the bones of villagers and goblins into graves.
+func become_necromancer() -> void:
+	necromancer = true
+	self_modulate = Color(0.75, 0.5, 1.0)
+
+
+## A necromancer goes for the nearest humanoid bone it can see, else roams to somewhere far off.
+func _necromancer_step() -> void:
+	var best: Node2D = null
+	var best_d := NECRO_SIGHT * NECRO_SIGHT
+	for d in get_tree().get_nodes_in_group("drops"):
+		if HUMANOID_BONES.has(d.item) and d.armed and not d.has_meta("no_grave"):
+			var sq := position.distance_squared_to(d.position)
+			if sq < best_d and _open(d, Task.RAISE):
+				best_d = sq
+				best = d
+	if best != null:
+		_start(Task.RAISE, best)
+		return
+	dest = (position + Vector2.from_angle(randf() * TAU) * randf_range(NECRO_ROAM_MIN, NECRO_ROAM_MAX)).clamp(world_rect.position, world_rect.end)
+	_release()
+	task = Task.WALK
+	target = null
+
+
 func change_village(v: int) -> void:
 	remove_from_group("v%d" % village)
 	village = v
@@ -324,11 +353,12 @@ func _decide() -> void:
 		return
 	if (hungry or _food_count() < FOOD_WANT) and _seek_food():
 		return
+	if necromancer:
+		_necromancer_step()
+		return
 	if _claim_site():
 		return
 	if _pickup_floor():
-		return
-	if _plan_bury():
 		return
 	if _plan_store():
 		return
@@ -395,17 +425,12 @@ func _claim_site() -> bool:
 	return false
 
 
-## The bone item of its own kind (villagers bury villager bones, goblins goblin bones).
-func own_bone() -> String:
-	return "bone_" + faction
-
-
-## Picks up the nearest item lying on the ground, whatever it is (other kinds' bones stay).
+## Picks up the nearest item lying on the ground, whatever it is (bones excepted).
 func _pickup_floor() -> bool:
 	var best: Node2D = null
 	var best_d := PICKUP_RANGE * PICKUP_RANGE
 	for d in get_tree().get_nodes_in_group("drops"):
-		if d.armed and (not d.item.begins_with("bone_") or d.item == own_bone()): # only its own kind's bones
+		if d.armed and not d.item.begins_with("bone_"): # bones are for necromancers, wolves and skeletons
 			var sq := position.distance_squared_to(d.position)
 			if sq < best_d and _open(d, Task.PICKUP):
 				best_d = sq
@@ -452,38 +477,6 @@ func _fetch(chest: Node2D, item: String, n: int) -> bool:
 	want_item = item
 	want_n = n
 	_start(Task.WITHDRAW, chest)
-	return true
-
-
-## Buries a bone it carries in a plot of its faction's cemetery, marking out a new cemetery (far from the
-## homes) when there is none or all are full.
-func _plan_bury() -> bool:
-	if stock.get(own_bone(), 0) <= 0 or bury_block > 0.0:
-		return false
-	var cems: Array[Node2D] = _mine("cemeteries")
-	for c in cems:
-		for i in Cemetery.CELLS:
-			if c.cell_free(i, self):
-				c.claims[i] = self
-				cell = i
-				_start(Task.BURY, c)
-				return true
-	if cems.size() >= 2:
-		return false
-	var near: Vector2 = _village_center()
-	if near == Vector2.INF:
-		near = position
-	var p: Vector2 = Vector2.INF
-	for attempt in 10: # a spot with no graves around it
-		p = world.find_build_spot(near, CEMETERY_MIN, CEMETERY_MAX, 120.0)
-		if p == Vector2.INF or world.grave_count(p) == 0:
-			break
-	if p == Vector2.INF or world.grave_count(p) > 0:
-		return false
-	var cem: Node2D = world.add_cemetery(p, village)
-	cem.claims[0] = self
-	cell = 0
-	_start(Task.BURY, cem)
 	return true
 
 
@@ -669,7 +662,7 @@ func _find_enemy() -> Node2D:
 
 
 func _begin_fight(e: Node2D) -> void:
-	if (task == Task.PLANT or task == Task.BURY) and is_instance_valid(target):
+	if task == Task.PLANT and is_instance_valid(target):
 		target.claims[cell] = null
 	_start(Task.FIGHT, e)
 
@@ -720,8 +713,10 @@ func _target_ok() -> bool:
 			return target.is_in_group("berry_bushes") # a bush that was picked clean isn't one any more
 		Task.PICKUP:
 			return target.is_in_group("drops")
-		Task.BUILD, Task.PLANT, Task.BURY:
+		Task.BUILD, Task.PLANT:
 			return true
+		Task.RAISE:
+			return target.is_in_group("drops") and HUMANOID_BONES.has(target.item)
 		Task.WITHDRAW, Task.DEPOSIT:
 			return not target.cleared and target.is_built()
 	return false
@@ -739,7 +734,6 @@ func _step_to(p: Vector2, speed: float, delta: float) -> bool:
 
 
 func _process(delta: float) -> void:
-	bury_block = maxf(0.0, bury_block - delta)
 	if task != Task.EAT:
 		hunger_left -= delta
 	if hp < max_hp:
@@ -808,7 +802,7 @@ func _work(delta: float) -> bool:
 		_rest(0.8) # whatever it dropped has had time to land
 		return false
 	var spot := target.position
-	if task == Task.PLANT or task == Task.BURY:
+	if task == Task.PLANT:
 		spot = target.cell_pos(cell)
 	var reach := REACH
 	if task == Task.PICKUP:
@@ -843,19 +837,18 @@ func _work(delta: float) -> bool:
 				stock[item] -= give[item]
 				target.put(item, give[item])
 			_rest(0.4)
-		Task.BURY:
+		Task.RAISE:
 			work_left -= delta
 			lean = 0.15
 			if work_left <= 0.0:
-				if stock.get(own_bone(), 0) > 0:
-					var grave: Node2D = world.bury_bone(target.cell_pos(cell))
-					if grave != null:
-						stock[own_bone()] -= 1
-						target.plots[cell] = grave
-					else:
-						bury_block = 90.0 # too many graves around there: it keeps the bone for now
-				target.claims[cell] = null
-				_rest(0.4)
+				if target.can_pick() and world.bury_bone(target.position) != null: # the bone turns into a grave
+					target.count -= 1
+					if target.count <= 0:
+						target.remove_from_group("drops")
+						target.queue_free()
+				else:
+					target.set_meta("no_grave", true) # no room for graves here: leave it be
+				_rest(0.5)
 		Task.PLANT:
 			work_left -= delta
 			lean = 0.15
