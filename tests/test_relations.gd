@@ -72,3 +72,27 @@ func run() -> void:
 		rel.reset()
 		rel.improve(npc.village, 30.0)
 		check(rel.friendly(npc.village), "a %s village can become a friend" % species)
+
+	# Wolves and skeletons work like the player: attacks drop the relation, it recovers by itself.
+	rel.reset()
+	for kind in ["wolf", "skeleton"]:
+		check(not rel.hostile(v.village, kind), "%s: villages start neutral" % kind)
+		rel.offend(v.village, kind)
+		check(rel.hostile(v.village, kind), "%s: an attack makes the village hostile to them" % kind)
+		check(not rel.hostile(g.village, kind) and not rel.hostile(v.village), "%s: only that village, and only that kind" % kind)
+		rel.offend(v.village, kind)
+		rel.reset()
+		check(rel.hostile(v.village, kind), "%s: the player's death does not wipe it" % kind)
+		rel._process(200.0)
+		check(not rel.hostile(v.village, kind), "%s: it calms down by itself like any grudge" % kind)
+
+	# While hostile to wolves, a village attacks any wolf in sight.
+	var den: Node2D = get_nodes_in_group("dens")[0]
+	main._spawn_wolf(den)
+	var wolf: Node2D = den.wolves[0]
+	wolf.position = v.position + Vector2(50, 0)
+	player.position = Vector2(-5000, -5000)
+	check(v._find_enemy() != wolf, "a calm village leaves wolves alone")
+	rel.offend(v.village, "wolf")
+	check(v._find_enemy() == wolf, "a village hostile to wolves attacks the ones it sees")
+	wolf.queue_free()
