@@ -1,12 +1,32 @@
-[gd_resource type="Resource" script_class="PropData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="PropData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://data/prop_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/goblin.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/tent.png" id="3"]
 
 [resource]
 script = ExtResource("1")
 display_name = "Goblin"
 tool_kind = "none"
 species = "goblin"
+bone_item = "bone_goblin"
+humanoid = true
+group = "goblins"
+sheet = ExtResource("2")
+build_speed = 1.6
+builds_farms = false
+start_supplies = {}
+start_count = 3
+start_distance = Vector2(1700, 1700)
+move_in_scale = 0.3
+home_group = "tents"
+home_name = "Tent"
+home_texture = ExtResource("3")
+home_cost = {"log": 4, "branch": 6}
+home_work = 6.0
+home_hp = 6
+max_homes = 4
+home_room = 4
 hit_points = 4
 drops = [{"item": "bone_goblin", "min": 1, "max": 2, "chance": 1.0}, {"item": "gem", "min": 1, "max": 1, "chance": 0.1}]
 shed = []

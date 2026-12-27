@@ -28,6 +28,8 @@ failing test blocks the deploy).
 
 ## Code notes
 - Strict inference: `:=` from a Variant fails, use explicit types. Items, props and recipes are data (`data/**/*.tres`, ids listed in `data/data.gd` for recipes).
-- NPC AI is one script, `villager.gd`, for villagers and goblins (`faction` = species, `village` = village id). Reservations
+- NPC AI is one script, `villager.gd`, for villagers and goblins (`species`, `village` = village id). Reservations
   limit how many NPCs work on a task (`LIMITS`).
+- Anything that differs by species lives in `data/props/<species>.tres` (`PropData.species` enum plus its fields: homes, costs,
+  look, bone item, what it provokes...) and bones carry `ItemData.species`. Add a field there rather than an `if species == ...`.
 - UI is built in code under a CanvasLayer in `main.gd`; the HUD pieces live in `hud_group`.

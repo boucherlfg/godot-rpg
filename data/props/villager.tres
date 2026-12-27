@@ -1,12 +1,32 @@
-[gd_resource type="Resource" script_class="PropData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="PropData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://data/prop_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/villager.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/house.png" id="3"]
 
 [resource]
 script = ExtResource("1")
 display_name = "Villager"
 tool_kind = "none"
 species = "villager"
+bone_item = "bone_villager"
+humanoid = true
+group = "villagers"
+sheet = ExtResource("2")
+build_speed = 1.0
+builds_farms = true
+start_supplies = {"log": 4, "rock": 3}
+start_count = 3
+start_distance = Vector2(1000, 1300)
+move_in_scale = 1.0
+home_group = "houses"
+home_name = "House"
+home_texture = ExtResource("3")
+home_cost = {"log": 8, "rock": 6}
+home_work = 8.0
+home_hp = 10
+max_homes = 6
+home_room = 4
 hit_points = 6
 drops = [{"item": "bone_villager", "min": 1, "max": 2, "chance": 1.0}]
 shed = []

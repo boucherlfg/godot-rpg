@@ -57,7 +57,7 @@ func run() -> void:
 	# Feeding and helping to build raise the relation, for villagers and goblins alike.
 	main.player.attack_tool = "berry"
 	for npc in [v, g]:
-		var species: String = npc.faction
+		var species: String = npc.species
 		rel.reset()
 		var before: float = rel.value.get(npc.village, 0.0)
 		npc.feed(main.player)
@@ -105,4 +105,4 @@ func run() -> void:
 	main._spawn_wolf(den2)
 	main.mark_hostile(v.village, den2.wolves.back())
 	check(rel.creatures["wolf"][v.village] < before_wolf, "an attack by a wolf is filed under wolves")
-	check(rel.creatures["skeleton"].get(v.village, 0.0) == 0.0, "and not under skeletons")
+	check(rel.creatures.get("skeleton", {}).get(v.village, 0.0) == 0.0, "and not under skeletons")

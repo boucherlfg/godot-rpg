@@ -64,9 +64,7 @@ const SHRINE_SCALE := 3.0
 const SHRINE_OFFSET := Vector2(0, -130) # from the world centre (where the player starts)
 const SKELETON_SCALE := 3.0
 const BUSH_SCALE := 2.0 # 32x24 art, same pixel size as the trees
-# Villagers (see villager.gd) build houses and farms; each finished house lets the village grow to 2 villagers per house.
-const VILLAGER_START := 3
-const GOBLIN_START := 3
+# Villagers (see villager.gd) build houses and farms; what each species needs and costs is in data/props/<species>.tres.
 const MAX_VILLAGERS := 14 # per village
 # A village with SCOUT_POP people sends SCOUT_PARTY of them to scout the map. Scouts attack the villages they find;
 # the survivors found a new village after PARTY_TIME seconds. A village sends the next party SCOUT_COOLDOWN later.
@@ -76,15 +74,10 @@ const SCOUT_PARTY := 5
 const SCOUT_SPACING := 160.0 # radius of the ring the scouts spread out on
 const PARTY_TIME := 120.0
 const SCOUT_COOLDOWN := 240.0
-const VILLAGE_DIST_MIN := 1000.0 # villagers start this far from the shrine
-const VILLAGE_DIST_MAX := 1300.0
-const GOBLIN_CAMP_DIST := 1700.0 # goblins start this far from the shrine
 const VILLAGER_SCALE := 2.0
 const HOUSE_SCALE := 3.0
 const MOVE_IN_MIN := 90.0 # seconds between newcomers (while there is room in the homes)
 const MOVE_IN_MAX := 150.0
-const MOVE_IN_SCALE := {"villager": 1.0, "goblin": 0.3} # goblins reproduce faster...
-const HOME_ROOM := {"villager": 4, "goblin": 4} # people per finished home
 
 const TreeScript := preload("res://tree.gd")
 const BoulderScript := preload("res://boulder.gd")
@@ -128,7 +121,7 @@ var boulder_left := randf_range(BOULDER_SPAWN_MIN, BOULDER_SPAWN_MAX)
 var bush_left := randf_range(BUSH_SPAWN_MIN, BUSH_SPAWN_MAX)
 var wild_left := randf_range(WILD_SPAWN_MIN, WILD_SPAWN_MAX)
 var next_village := 0
-var village_species := {} # village id -> "villager" / "goblin"
+var village_species := {} # village id -> species ("villager" / "goblin")
 var move_in_left := {} # village id -> seconds until the next newcomer
 var scout_cd := {} # village id -> seconds until it may send scouts again
 var scout_check_left := 5.0
@@ -748,28 +741,25 @@ func _spawn_sprout() -> void:
 		return
 
 
-## The first villagers and goblins settle far from the shrine (and from each other).
+## The first villagers and goblins settle far from the shrine (and from each other); how far is in their data.
 func _spawn_folk(spawn: Vector2) -> void:
 	var rect := Rect2(60, 120, WORLD_SIZE.x - 120, WORLD_SIZE.y - 160)
 	var inner := rect.grow(-250.0)
-	var village := WORLD_SIZE / 2.0
-	for attempt in 100:
-		village = spawn + Vector2.from_angle(randf() * TAU) * randf_range(VILLAGE_DIST_MIN, VILLAGE_DIST_MAX)
-		if inner.has_point(village):
-			break
-	var camp := WORLD_SIZE / 2.0
-	for attempt in 100:
-		camp = spawn + Vector2.from_angle(randf() * TAU) * GOBLIN_CAMP_DIST
-		if inner.has_point(camp) and camp.distance_to(village) > 1300.0:
-			break
-	for faction in ["villager", "goblin"]:
-		var at := village if faction == "villager" else camp
-		var vid := new_village(faction)
-		for i in (VILLAGER_START if faction == "villager" else GOBLIN_START):
+	var taken: Array[Vector2] = []
+	for species in Data.FOLK:
+		var d: Resource = Data.prop(species)
+		var at := WORLD_SIZE / 2.0
+		for attempt in 100:
+			at = spawn + Vector2.from_angle(randf() * TAU) * randf_range(d.start_distance.x, d.start_distance.y)
+			if inner.has_point(at) and taken.all(func(t): return at.distance_to(t) > 1300.0):
+				break
+		taken.append(at)
+		var vid := new_village(species)
+		for i in d.start_count:
 			for attempt in 40:
 				var p := at + Vector2(randf_range(-50, 50), randf_range(-50, 50))
 				if rect.has_point(p) and _is_free(p, 24.0):
-					_add_folk(p, faction, vid, true)
+					_add_folk(p, species, vid, true)
 					break
 
 
@@ -779,15 +769,15 @@ func new_village(species: String) -> int:
 	next_village += 1
 	village_species[id] = species
 	scout_cd[id] = SCOUT_COOLDOWN * 0.5
-	move_in_left[id] = randf_range(MOVE_IN_MIN, MOVE_IN_MAX) * MOVE_IN_SCALE[species]
+	move_in_left[id] = randf_range(MOVE_IN_MIN, MOVE_IN_MAX) * Data.prop(species).move_in_scale
 	return id
 
 
-func _add_folk(p: Vector2, faction: String, village: int, supplies := false) -> Node2D:
+func _add_folk(p: Vector2, species: String, village: int, supplies := false) -> Node2D:
 	var v := VillagerScript.new()
-	v.setup(faction, village)
-	if supplies and faction == "villager": # the first settlers arrive with some building materials
-		v.stock = {"log": 4, "rock": 3}
+	v.setup(species, village)
+	if supplies: # the first settlers may arrive with some building materials
+		v.stock = Data.prop(species).start_supplies.duplicate()
 	v.world = self
 	v.world_rect = Rect2(Vector2.ZERO, WORLD_SIZE).grow(-24.0)
 	v.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -811,9 +801,9 @@ func find_build_spot(near: Vector2, min_r: float, max_r: float, spacing: float) 
 
 
 ## A house (villagers) or tent (goblins) site at p.
-func add_home(p: Vector2, faction: String, village: int) -> Node2D:
+func add_home(p: Vector2, species: String, village: int) -> Node2D:
 	var house := HouseScript.new()
-	house.setup(faction, village)
+	house.setup(species, village)
 	house.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	house.scale = Vector2(HOUSE_SCALE, HOUSE_SCALE)
 	house.offset = Vector2(0, -12) # 24px-tall art, bottom edge on the node origin
@@ -884,7 +874,7 @@ func _on_building_destroyed(b: Node2D) -> void:
 
 func _built_homes(village: int) -> Array[Node2D]:
 	var out: Array[Node2D] = []
-	for h in get_tree().get_nodes_in_group("houses" if village_species[village] == "villager" else "tents"):
+	for h in get_tree().get_nodes_in_group(Data.prop(village_species[village]).home_group):
 		if h.village == village and h.is_built():
 			out.append(h)
 	return out
@@ -894,7 +884,7 @@ func _built_homes(village: int) -> Array[Node2D]:
 func _move_in(at: Vector2, village: int) -> void:
 	var species: String = village_species[village]
 	var count := get_tree().get_nodes_in_group("v%d" % village).size()
-	if count < MAX_VILLAGERS and count < HOME_ROOM[species] * _built_homes(village).size():
+	if count < MAX_VILLAGERS and count < Data.prop(species).home_room * _built_homes(village).size():
 		_add_folk(at + Vector2(randf_range(-20, 20), 20), species, village)
 
 
@@ -978,7 +968,7 @@ func _update_parties(delta: float) -> void:
 ## while it is hostile the village attacks every wolf (or every skeleton and grave) in sight. It calms down over time.
 func mark_hostile(village: int, creature: Node2D) -> void:
 	var kind: String = creature.species
-	if kind == "wolf" or kind == "skeleton":
+	if Data.prop(kind).provokes_villages:
 		relations.offend(village, kind)
 
 
@@ -1015,7 +1005,7 @@ func _process(delta: float) -> void:
 	for v in move_in_left.keys():
 		move_in_left[v] -= delta
 		if move_in_left[v] <= 0.0:
-			move_in_left[v] = randf_range(MOVE_IN_MIN, MOVE_IN_MAX) * MOVE_IN_SCALE[village_species[v]]
+			move_in_left[v] = randf_range(MOVE_IN_MIN, MOVE_IN_MAX) * Data.prop(village_species[v]).move_in_scale
 			var homes := _built_homes(v)
 			if not homes.is_empty():
 				_move_in(homes.pick_random().position, v)

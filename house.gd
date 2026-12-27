@@ -1,18 +1,14 @@
 extends Sprite2D
-## A home: a villager house (logs + rocks) or a goblin tent (logs + branches). It starts as a translucent site
+## A home: a villager house or a goblin tent (look, cost and size come from the species data). It starts as a translucent site
 ## that builders put work into; once built it stands and lets its faction grow. It can be attacked by the
 ## other faction (or the player) and falls apart after HP hits.
 
 signal finished(house: Node2D)
 signal destroyed(house: Node2D)
 
-const TEXTURES := {"villager": preload("res://assets/house.png"), "goblin": preload("res://assets/tent.png")}
-const COSTS := {"villager": {"log": 8, "rock": 6}, "goblin": {"log": 4, "branch": 6}}
-const WORK := {"villager": 8.0, "goblin": 6.0}
-const HP := {"villager": 10, "goblin": 6}
-const NAMES := {"villager": "House", "goblin": "Tent"}
+const Data := preload("res://data/data.gd")
 
-var faction := "villager" # the species: decides the look
+var species := "villager" # decides the look, cost and rules (see data/props/<species>.tres)
 var village := 0 # the village that owns it
 var work := 0.0
 var work_needed := 8.0
@@ -21,14 +17,15 @@ var cleared := false # destroyed
 var builder: Node = null # the villager working on it (null / freed: any of the faction may take over)
 
 
-func setup(f: String, v: int) -> void:
-	faction = f
+func setup(sp: String, v: int) -> void:
+	species = sp
 	village = v
-	texture = TEXTURES[f]
-	work_needed = WORK[f]
-	hp = HP[f]
+	var data: Resource = Data.prop(sp)
+	texture = data.home_texture
+	work_needed = data.home_work
+	hp = data.home_hp
 	modulate = Color(0.8, 0.9, 1.0, 0.35)
-	add_to_group("houses" if f == "villager" else "tents")
+	add_to_group(data.home_group)
 	add_to_group("buildings")
 
 
@@ -62,7 +59,7 @@ func hit() -> bool:
 	if hp > 0:
 		return false
 	cleared = true
-	for g in ["houses", "tents", "buildings"]:
+	for g in [Data.prop(species).home_group, "buildings"]:
 		remove_from_group(g)
 	destroyed.emit(self)
 	queue_free()
@@ -77,7 +74,7 @@ func attacked_by(attacker: Node2D) -> void:
 
 
 func tooltip_title() -> String:
-	var n: String = NAMES[faction]
+	var n: String = Data.prop(species).home_name
 	return n if is_built() else "%s (%d%% built)" % [n, int(100.0 * work / work_needed)]
 
 

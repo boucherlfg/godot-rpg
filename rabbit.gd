@@ -99,7 +99,7 @@ func hit() -> bool:
 	cleared = true
 	for g in ["rabbits", "animals", "living"]:
 		remove_from_group(g)
-	died.emit(self, "rabbit")
+	died.emit(self, species)
 	queue_free()
 	return true
 

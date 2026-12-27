@@ -1,5 +1,5 @@
 extends Sprite2D
-## A villager or a goblin (`faction`, set with setup()). It wanders and works through a list of priorities each time it is free (see _decide):
+## A villager or a goblin (`species`, set with setup()). It wanders and works through a list of priorities each time it is free (see _decide):
 ## eat when hungry -> get food (pick up food, take it from a chest, forage ripe plants and berry bushes, hunt
 ## rabbits) when the stock is low -> finish a site nobody is building -> pick up whatever lies on the ground ->
 ## store surplus goods in a chest (building one if needed) -> plant the vegetables it found in a farm ->
@@ -18,10 +18,8 @@ signal died(villager: Node2D, prop_id: String)
 
 enum Task { IDLE, WALK, EAT, CHOP, MINE, HUNT, FORAGE, PICKUP, BUILD, PLANT, FLEE, FIGHT, WITHDRAW, DEPOSIT, RAISE, SCOUT }
 
-const SHEETS := {"villager": preload("res://assets/villager.png"), "goblin": preload("res://assets/goblin.png")}
 const Health := preload("res://health.gd")
 const Data := preload("res://data/data.gd")
-const House := preload("res://house.gd")
 const Farm := preload("res://farm.gd")
 const Chest := preload("res://chest.gd")
 ## How many NPCs may work on the same target at once (anything not listed is unlimited).
@@ -34,7 +32,6 @@ const STORE_MIN := 4 # it goes to a chest when carrying this many surplus items
 const MAX_CHESTS := 3
 const PICKUP_RANGE := 500.0
 const SCOUT_SIGHT := 450.0 # scouts spot other villages this far away
-const HUMANOID_BONES := ["bone_villager", "bone_goblin"] # what a necromancer can turn into a grave
 const NECRO_SIGHT := 1400.0 # a necromancer spots bones this far away
 const NECRO_ROAM_MIN := 500.0 # and roams the world in hops of this length
 const NECRO_ROAM_MAX := 1200.0
@@ -55,7 +52,6 @@ const HUNGER_MAX := 80.0
 const FOOD_WANT := 2 # it goes looking for food when it carries fewer
 const SIGHT := 300.0 # it attacks enemies this close
 const FIGHT_REACH := 30.0
-const MAX_HOUSES := {"villager": 6, "goblin": 4}
 const REGEN_EVERY := 12.0
 ## Edible items, most liked first. The vegetables (everything after berries) are also what it plants.
 const FOODS := ["meat", "berry", "carrot", "corn", "potato", "pumpkin", "tomato", "turnip", "wheat"]
@@ -69,14 +65,14 @@ const LABELS := {
 
 var world: Node2D # main: finds build spots, adds houses and farms
 var world_rect := Rect2(-1e9, -1e9, 2e9, 2e9)
-var faction := "villager"
-var home_group := "houses" # where its faction lives: houses or tents
+var species := "villager" # what kind of person it is (data/props/<species>.tres: look, homes, rules)
+var data: Resource # that data
+var home_group := "houses" # where its village lives: houses or tents
 var village := 0 # which village (faction) it belongs to
 var party := -1 # the scout party it is in (-1: none)
 var scout_off := Vector2.from_angle(randf() * TAU) * randf_range(10.0, 50.0)
 var diet := "" # not fed by the player
 var stock := {} # item id -> count carried
-var species := "villager" # what kind of creature it is (see PropData.species)
 var max_hp := 6
 var hp := 6
 var build_speed := 1.0 # goblins build faster
@@ -111,16 +107,16 @@ func _init() -> void:
 
 
 func setup(f: String, v: int) -> void:
-	faction = f
+	species = f
+	data = Data.prop(f)
 	village = v
 	add_to_group("v%d" % v)
-	home_group = "houses" if f == "villager" else "tents"
-	texture = SHEETS[f]
-	add_to_group(f + "s")
-	species = Data.prop(f).species
-	max_hp = Data.prop(f).hit_points
+	home_group = data.home_group
+	texture = data.sheet
+	add_to_group(data.group)
+	max_hp = data.hit_points
 	hp = max_hp
-	build_speed = 1.6 if f == "goblin" else 1.0
+	build_speed = data.build_speed
 
 
 ## What it is carrying (main drops it when the villager dies).
@@ -131,7 +127,7 @@ func carried() -> Dictionary:
 func tooltip_title() -> String:
 	var what: String = LABELS[task]
 	if task == Task.BUILD and is_instance_valid(target):
-		what = "building a " + ("farm" if target.is_in_group("farms") else House.NAMES[faction].to_lower())
+		what = "building a " + ("farm" if target.is_in_group("farms") else data.home_name.to_lower())
 	var extra := ""
 	if hunger_left <= 0.0:
 		extra += ", hungry"
@@ -141,7 +137,7 @@ func tooltip_title() -> String:
 		extra += ", friendly to you"
 	if village < 0:
 		return "Necromancer (%s, %s%s)" % [Health.label(hp, max_hp), what, extra]
-	return "%s of village %d (%s, %s%s)" % [faction.capitalize(), village + 1, Health.label(hp, max_hp), what, extra]
+	return "%s of village %d (%s, %s%s)" % [species.capitalize(), village + 1, Health.label(hp, max_hp), what, extra]
 
 
 func hover_contains(p: Vector2) -> bool:
@@ -163,9 +159,9 @@ func hit() -> bool:
 		return false
 	cleared = true
 	_release()
-	for g in ["folk", faction + "s", "v%d" % village, "animals", "living"]:
+	for g in ["folk", data.group, "v%d" % village, "animals", "living"]:
 		remove_from_group(g)
-	died.emit(self, faction)
+	died.emit(self, species)
 	queue_free()
 	return true
 
@@ -342,7 +338,7 @@ func _necromancer_step() -> void:
 	var best: Node2D = null
 	var best_d := NECRO_SIGHT * NECRO_SIGHT
 	for d in get_tree().get_nodes_in_group("drops"):
-		if HUMANOID_BONES.has(d.item) and d.armed and not d.has_meta("no_grave"):
+		if Data.is_humanoid_bone(d.item) and d.armed and not d.has_meta("no_grave"):
 			var sq := position.distance_squared_to(d.position)
 			if sq < best_d and _open(d, Task.RAISE):
 				best_d = sq
@@ -457,7 +453,7 @@ func _pickup_floor() -> bool:
 	var best: Node2D = null
 	var best_d := PICKUP_RANGE * PICKUP_RANGE
 	for d in get_tree().get_nodes_in_group("drops"):
-		if d.armed and not d.item.begins_with("bone_"): # bones are for necromancers, wolves and skeletons
+		if d.armed and not Data.is_remains(d.item): # bones are for necromancers, wolves and skeletons
 			var sq := position.distance_squared_to(d.position)
 			if sq < best_d and _open(d, Task.PICKUP):
 				best_d = sq
@@ -578,8 +574,8 @@ func _plan_plant() -> bool:
 ## Goblins just keep building tents.
 func _plan_build() -> bool:
 	var homes := _mine(home_group)
-	if faction == "goblin":
-		return homes.size() < MAX_HOUSES[faction] and _build_or_gather("home", House.COSTS[faction])
+	if not data.builds_farms:
+		return homes.size() < data.max_homes and _build_or_gather("home", data.home_cost)
 	var farms := _mine("farms")
 	var built := 0
 	for h in homes:
@@ -587,8 +583,8 @@ func _plan_build() -> bool:
 			built += 1
 	if built >= 1 and farms.size() < homes.size():
 		return _build_or_gather("farm", Farm.COST)
-	if homes.size() < MAX_HOUSES[faction] and homes.size() <= farms.size():
-		return _build_or_gather("home", House.COSTS[faction])
+	if homes.size() < data.max_homes and homes.size() <= farms.size():
+		return _build_or_gather("home", data.home_cost)
 	return false
 
 
@@ -605,7 +601,7 @@ func _build_or_gather(kind: String, cost: Dictionary) -> bool:
 		var site: Node2D
 		match kind:
 			"home":
-				site = world.add_home(p, faction, village)
+				site = world.add_home(p, species, village)
 			"farm":
 				site = world.add_farm(p, village)
 			_:
@@ -673,11 +669,10 @@ func _find_enemy() -> Node2D:
 		if best != null:
 			return best
 	best_d = SIGHT * SIGHT
-	var hated: Array[String] = [] # wolves / skeletons (and graves) attacked it: all in sight are targets until it calms down
-	if world.relations.hostile(village, "wolf"):
-		hated.append("wolves")
-	if world.relations.hostile(village, "skeleton"):
-		hated.append_array(["skeletons", "graves"])
+	var hated: Array = [] # creatures that attacked it (and what they come from): all in sight are targets until it calms down
+	for sp in world.relations.creatures:
+		if world.relations.hostile(village, sp):
+			hated.append_array(Data.prop(sp).hunt_groups)
 	for g in hated:
 		for n in get_tree().get_nodes_in_group(g):
 			var sq := position.distance_squared_to(n.position)
@@ -735,7 +730,8 @@ func _fight(delta: float) -> bool:
 
 ## A village that has just killed a skeleton which attacked it goes on to destroy the skeleton's grave.
 func _after_kill(victim: Node2D) -> void:
-	if village < 0 or victim.get("species") != "skeleton" or not world.relations.hostile(village, "skeleton"):
+	var sp = victim.get("species") # (graves, buildings and others have none)
+	if village < 0 or sp == null or not Data.prop(sp).has_grave or not world.relations.hostile(village, sp):
 		return
 	var grave: Node2D = victim.home
 	if not is_instance_valid(grave) or grave.cleared:
@@ -764,7 +760,7 @@ func _target_ok() -> bool:
 		Task.BUILD, Task.PLANT:
 			return true
 		Task.RAISE:
-			return target.is_in_group("drops") and HUMANOID_BONES.has(target.item)
+			return target.is_in_group("drops") and Data.is_humanoid_bone(target.item)
 		Task.WITHDRAW, Task.DEPOSIT:
 			return not target.cleared and target.is_built()
 	return false

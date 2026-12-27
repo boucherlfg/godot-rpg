@@ -41,7 +41,7 @@ func run() -> void:
 	check(v._find_enemy() == third.home, "and then any grave in sight")
 	main.relations._process(200.0)
 	check(not main.relations.hostile(v.village, "skeleton") and v._find_enemy() == null, "once it calms down they are left alone again")
-	main.relations.creatures["skeleton"].clear()
+	main.relations.creatures.clear()
 
 	# A skeleton killed when there is no alert: its grave is left alone.
 	var other := _skeleton_at(base + Vector2(900, 0))

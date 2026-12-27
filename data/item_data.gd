@@ -17,3 +17,5 @@ extends Resource
 @export var food := ""
 ## Health the player regains by eating it (right-click in the inventory); 0 means it can't be eaten.
 @export var heal := 0
+## Whose remains this item is (a bone), "none" for everything else.
+@export_enum("none", "villager", "goblin", "rabbit", "wolf", "skeleton") var species := "none"

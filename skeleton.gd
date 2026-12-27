@@ -12,6 +12,7 @@ enum State { IDLE, WALK, CHASE, FETCH, BURY }
 
 const SHEET: Texture2D = preload("res://assets/skeleton.png")
 const Health := preload("res://health.gd")
+const Data := preload("res://data/data.gd")
 const DATA: Resource = preload("res://data/props/skeleton.tres")
 const WANDER_RADIUS := 70.0
 const WALK_SPEED := 40.0
@@ -82,7 +83,7 @@ func hit() -> bool:
 	cleared = true
 	for g in ["skeletons", "animals", "living"]:
 		remove_from_group(g)
-	died.emit(self, "skeleton")
+	died.emit(self, species)
 	queue_free()
 	return true
 
@@ -106,7 +107,7 @@ func _find_bone() -> Node2D:
 	var best: Node2D = null
 	var best_d := BONE_RANGE * BONE_RANGE
 	for d in get_tree().get_nodes_in_group("drops"):
-		if not d.item.begins_with("bone_") or not d.can_pick():
+		if not Data.is_remains(d.item) or not d.can_pick():
 			continue
 		var sq := home.position.distance_squared_to(d.position)
 		if sq < best_d:

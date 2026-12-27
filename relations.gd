@@ -1,5 +1,5 @@
 extends Node
-## How each faction (village) feels about the player, and about wolves and skeletons ("subjects").
+## How each faction (village) feels about the player, and about the creature species that provoke it (wolves, skeletons: "subjects").
 ## Hitting one of them (or their buildings) lowers their relation to the attacker; below HOSTILE_BELOW the whole
 ## faction attacks that subject on sight. For the player, feeding them and helping them build raises it, above neutral up
 ## to MAX (above FRIENDLY_ABOVE they count the player as a friend, and a few hits no longer turn them hostile).
@@ -14,14 +14,18 @@ const FRIENDLY_ABOVE := 25.0
 const HOSTILE_BELOW := -10.0
 
 var value := {} # village id -> relation to the player (0: neutral; villages start neutral)
-var creatures := {"wolf": {}, "skeleton": {}} # subject -> village id -> relation to wolves / skeletons
+var creatures := {} # species -> village id -> relation to that species (created when one first attacks)
 
 
 func _table(subject: String) -> Dictionary:
-	return value if subject == "player" else creatures[subject]
+	if subject == "player":
+		return value
+	if not creatures.has(subject):
+		creatures[subject] = {}
+	return creatures[subject]
 
 
-## `subject` ("player", "wolf" or "skeleton") hurt one of the village (or its buildings).
+## `subject` ("player" or a creature species such as "wolf") hurt one of the village (or its buildings).
 func offend(village: int, subject := "player") -> void:
 	var t := _table(subject)
 	t[village] = maxf(MIN, t.get(village, 0.0) - HIT_PENALTY)
@@ -47,7 +51,7 @@ func friendly(village: int) -> bool:
 
 
 func _process(delta: float) -> void:
-	for t in [value, creatures["wolf"], creatures["skeleton"]]:
+	for t in [value] + creatures.values():
 		for f in t:
 			if t[f] < 0.0:
 				t[f] = minf(0.0, t[f] + RECOVER * delta)
