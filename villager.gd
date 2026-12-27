@@ -136,7 +136,7 @@ func tooltip_title() -> String:
 	elif world.relations.friendly(village):
 		extra += ", friendly to you"
 	if village < 0:
-		return "%s necromancer (%s, %s%s)" % [faction.capitalize(), Health.label(hp, max_hp), what, extra]
+		return "Necromancer (%s, %s%s)" % [Health.label(hp, max_hp), what, extra]
 	return "%s of village %d (%s, %s%s)" % [faction.capitalize(), village + 1, Health.label(hp, max_hp), what, extra]
 
 

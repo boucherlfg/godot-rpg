@@ -90,3 +90,4 @@ func run() -> void:
 	for g in n.get_groups():
 		check(not str(g).begins_with("v") or str(g) == "villagers", "and is in no village group (%s)" % g)
 	check(get_nodes_in_group("v%d" % novice_village).filter(func(m): return m == n).is_empty(), "the founded village does not count it")
+	check(n.tooltip_title().begins_with("Necromancer ("), "its tooltip just says Necromancer")
