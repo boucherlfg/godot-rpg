@@ -35,6 +35,16 @@ func run() -> void:
 	check(get_nodes_in_group("boulders").size() > 350 and get_nodes_in_group("boulders").size() <= main.MAX_BOULDERS, "about 450 boulders")
 	check(get_nodes_in_group("dens").size() > 25 and get_nodes_in_group("dens").size() <= 40, "about 40 dens")
 
+	# The ground is drawn in blocks, so that only the visible ones cost anything (thousands of draw commands in one item
+	# made the browser version slow).
+	var view: Node2D = null
+	for c in main.get_children():
+		if c.get_script() != null and c.get_script().resource_path.ends_with("terrain_view.gd"):
+			view = c
+	check(view != null and view.chunks == (Terrain.n / view.CHUNK_TILES) * (Terrain.n / view.CHUNK_TILES), "the ground is cut into blocks of %d tiles" % [16])
+	if view != null:
+		check(view.get_child_count() == view.chunks and view.get_children().all(func(ch): return ch.size == view.CHUNK_TILES), "one node per block")
+
 	# All five kinds exist, in sensible proportions.
 	var counts := [0, 0, 0, 0, 0]
 	for t in Terrain.tiles:

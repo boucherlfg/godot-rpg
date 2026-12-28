@@ -1,7 +1,12 @@
 extends Node2D
-## Draws the ground (see terrain.gd) under everything else: runs of equal tiles are drawn as one tiled rectangle.
+## The ground (see terrain.gd), under everything else: cut into square blocks (terrain_chunk.gd) so that only the ones on
+## screen are drawn.
 
 const Terrain := preload("res://terrain.gd")
+const Chunk := preload("res://terrain_chunk.gd")
+const CHUNK_TILES := 16
+
+var chunks := 0
 
 
 func _init() -> void:
@@ -9,16 +14,13 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
-func _draw() -> void:
-	var px := Terrain.tile_px
-	var scale := px / 16.0 # the 16 px art is drawn at 4x
-	draw_set_transform(Vector2.ZERO, 0, Vector2(scale, scale))
-	for y in Terrain.n:
-		var x := 0
-		while x < Terrain.n:
-			var t: int = Terrain.tiles[y * Terrain.n + x]
-			var x2 := x + 1
-			while x2 < Terrain.n and Terrain.tiles[y * Terrain.n + x2] == t:
-				x2 += 1
-			draw_texture_rect(Terrain.TEXTURES[t], Rect2(x * 16.0, y * 16.0, (x2 - x) * 16.0, 16.0), true)
-			x = x2
+func _ready() -> void:
+	for ty in range(0, Terrain.n, CHUNK_TILES):
+		for tx in range(0, Terrain.n, CHUNK_TILES):
+			var chunk := Chunk.new()
+			chunk.tx = tx
+			chunk.ty = ty
+			chunk.size = CHUNK_TILES
+			chunk.position = Vector2(tx, ty) * Terrain.tile_px
+			add_child(chunk)
+			chunks += 1
