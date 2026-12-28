@@ -1,5 +1,5 @@
 extends Label
-## Debug readout at the top left: frames per second and the script process time per frame.
+## Debug readout at the top left: frames per second, the script process time per frame, and how much there is to draw.
 
 const REFRESH := 0.25
 
@@ -17,7 +17,9 @@ func _ready() -> void:
 
 
 func _refresh() -> void:
-	text = "FPS %d  (process %.1f ms)" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0]
+	text = "FPS %d  (process %.1f ms, %d draw calls, %d nodes)" % [
+		Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)]
 
 
 func _process(delta: float) -> void:
