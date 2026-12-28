@@ -18,6 +18,8 @@ signal died(villager: Node2D, prop_id: String)
 
 enum Task { IDLE, WALK, EAT, CHOP, MINE, HUNT, FORAGE, PICKUP, BUILD, PLANT, FLEE, FIGHT, WITHDRAW, DEPOSIT, RAISE, SCOUT }
 
+const NECRO_SHEET: Texture2D = preload("res://assets/necromancer.png")
+const DRUID_SHEET: Texture2D = preload("res://assets/druid.png")
 const Health := preload("res://health.gd")
 const Terrain := preload("res://terrain.gd")
 const Pather := preload("res://pather.gd")
@@ -348,7 +350,7 @@ func join_party(id: int) -> void:
 ## turning the bones of villagers and goblins into graves.
 func become_necromancer() -> void:
 	necromancer = true
-	self_modulate = Color(0.75, 0.5, 1.0)
+	texture = NECRO_SHEET # the same hooded, caped figure whichever people it comes from
 	remove_from_group("v%d" % village) # a loner: it belongs to no village (nobody defends it, it defends nobody)
 	village = -1
 	max_hp = mini(max_hp, NECRO_HP)
@@ -386,7 +388,7 @@ func _roam() -> void:
 ## power of Growth (see _druid_step).
 func become_druid() -> void:
 	druid = true
-	self_modulate = Color(0.6, 1.0, 0.6)
+	texture = DRUID_SHEET # animal skins, a deer-skull helmet with antlers over the whole face, a staff
 	remove_from_group("v%d" % village)
 	village = -1
 	druid_cd = randf_range(DRUID_COOLDOWN - DRUID_COOLDOWN_SPREAD, DRUID_COOLDOWN + DRUID_COOLDOWN_SPREAD)

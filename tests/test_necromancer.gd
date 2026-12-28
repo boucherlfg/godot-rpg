@@ -34,21 +34,23 @@ func run() -> void:
 
 	# New villages sometimes get a necromancer.
 	var found := false
-	for i in 80:
-		var a = folk[0]
-		var c = folk[1]
+	var n = null
+	var novice_village := -1
+	for i in 200: # (10% of the new villages: new founders every time)
+		var a = main._add_folk(main.player.spawn_point + Vector2(50, 0), "villager", 0)
+		var c = main._add_folk(main.player.spawn_point + Vector2(80, 0), "villager", 0)
 		a.party = 900 + i
 		c.party = 900 + i
 		main.parties[900 + i] = {"village": a.village, "species": "villager", "left": 0.0, "alerted": false, "dest": Vector2.ZERO, "members": [a, c]}
 		main._update_parties(0.1)
 		if a.necromancer or c.necromancer:
 			found = true
+			n = a if a.necromancer else c
+			novice_village = (c if n == a else a).village
 			break
 	check(found, "founding a village can turn a founder into a necromancer")
 
 	# A necromancer raises a grave from a humanoid bone.
-	var n = folk[0] if folk[0].necromancer else folk[1]
-	var novice_village: int = folk[1].village if n == folk[0] else folk[0].village
 	n.hunger_left = 1000.0
 	n.position = main.player.position + Vector2(0, 400)
 	var bone := _bone(n.position + Vector2(150, 0))
@@ -91,3 +93,14 @@ func run() -> void:
 		check(not str(g).begins_with("v") or str(g) == "villagers", "and is in no village group (%s)" % g)
 	check(get_nodes_in_group("v%d" % novice_village).filter(func(m): return m == n).is_empty(), "the founded village does not count it")
 	check(n.tooltip_title().begins_with("Necromancer ("), "its tooltip just says Necromancer")
+
+	# A necromancer looks the same whichever people it comes from: a hooded, caped figure of its own.
+	var from_villagers = main._add_folk(main.player.spawn_point + Vector2(200, 0), "villager", 0)
+	var from_goblins = main._add_folk(main.player.spawn_point + Vector2(240, 0), "goblin", 1)
+	var villager_look: Texture2D = from_villagers.texture
+	var goblin_look: Texture2D = from_goblins.texture
+	from_villagers.become_necromancer()
+	from_goblins.become_necromancer()
+	check(from_villagers.texture == from_goblins.texture, "necromancers from both peoples look the same")
+	check(from_villagers.texture != villager_look and from_goblins.texture != goblin_look, "and not like a villager or a goblin")
+	check(from_villagers.texture.get_size() == villager_look.get_size() and from_villagers.self_modulate == Color.WHITE, "same frame size, no tint")

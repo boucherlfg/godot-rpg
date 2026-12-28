@@ -38,6 +38,16 @@ func run() -> void:
 			break
 	check(found, "founding a village can make a founder a druid")
 
+	# A druid looks the same whichever people it comes from, and not like a villager, a goblin or a necromancer.
+	var from_v = main._add_folk(main.player.spawn_point + Vector2(200, 0), "villager", 0)
+	var from_g = main._add_folk(main.player.spawn_point + Vector2(240, 0), "goblin", 1)
+	var look_v: Texture2D = from_v.texture
+	var look_g: Texture2D = from_g.texture
+	from_v.become_druid()
+	from_g.become_druid()
+	check(from_v.texture == from_g.texture and from_v.texture != look_v and from_g.texture != look_g, "druids from both peoples look the same, and not like a villager or a goblin")
+	check(from_v.texture != preload("res://assets/necromancer.png") and from_v.texture.get_size() == look_v.get_size() and from_v.self_modulate == Color.WHITE, "nor like a necromancer; same frame size, no tint")
+
 	# A clear patch of ground to test on.
 	var base: Vector2 = main.player.spawn_point + Vector2(0, 700)
 	main._clear_around(base, 1200.0)
