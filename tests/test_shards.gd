@@ -5,7 +5,7 @@ func run() -> void:
 	var shards := get_nodes_in_group("shards")
 	check(shards.size() == main.SHARD_POWERS.size(), "one shard per power is placed")
 	var powers: Array = shards.map(func(s): return s.power)
-	check(powers.has("time") and powers.has("sight"), "there is a shard of time and a shard of sight")
+	check(powers.has("time") and powers.has("sight") and powers.has("growth"), "there is a shard of time, of sight and of growth")
 	for s in shards:
 		check(s.position.distance_to(main.player.spawn_point) > main.SHARD_DIST_MIN - 300.0, "the %s shard is far from the shrine" % s.power)
 		var guards := get_nodes_in_group("golems").filter(func(g): return g.home == s)
@@ -72,18 +72,21 @@ func run() -> void:
 	main.player._process(0.01)
 	check(main.player.powers.has(power), "taking a shard gives its power")
 	check(not is_instance_valid(shard) or shard.is_queued_for_deletion(), "and the shard is gone")
-	if power == "time":
-		check(main.speed_panel.visible, "the shard of time unlocks the time buttons")
-	else:
-		check(main.explore_btn.visible, "the shard of sight unlocks explore mode")
+	match power:
+		"time":
+			check(main.speed_panel.visible, "the shard of time unlocks the time buttons")
+		"sight":
+			check(main.explore_btn.visible, "the shard of sight unlocks explore mode")
+		"growth":
+			check(main.growth_btn.visible, "the shard of growth unlocks the Growth button")
 	var left := get_nodes_in_group("golems").filter(func(g): return not g.cleared and g.home == shard)
 	for g in left:
 		g._process(0.1)
 		check(g.cleared, "the golems crumble when their shard is gone")
 
-	# The other one too.
-	var other: Node2D = get_nodes_in_group("shards")[0]
-	main.player.position = other.position + Vector2(0, 20)
-	main.player.shard_target = other
-	main.player._process(0.01)
-	check(main.speed_panel.visible and main.explore_btn.visible, "with both shards everything is unlocked")
+	# The others too.
+	for other in get_nodes_in_group("shards"):
+		main.player.position = other.position + Vector2(0, 20)
+		main.player.shard_target = other
+		main.player._process(0.01)
+	check(main.speed_panel.visible and main.explore_btn.visible and main.growth_btn.visible, "with every shard everything is unlocked")

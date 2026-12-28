@@ -21,7 +21,7 @@ like a god sim (survival sandbox at the start, god sim at the end).
 | 0 | Mortal: axe, pickaxe, crafting | Today's game |
 | 1 | Time: freeze and fast-forward buttons | Already exist, become a reward |
 | 2 | Sight: explore mode (magnifier) | Already exists, becomes a reward |
-| 3 | Growth: instantly mature a tree, crop or bush | Builds on the growth stages |
+| 3 | Growth: mature a tree, crop or bush (built, see below) | Builds on the growth stages |
 | 4 | Bless: heal or calm a villager/goblin, raise their relation | Builds on feeding and relations |
 | 5 | Summon: place a house, tent, farm or chest for free, or call weather/animals | Building the world |
 | 6+ | Smite or reshape: strike enemies, move or remove boulders | Most god-like |
@@ -35,6 +35,13 @@ Idea: NPCs react to powers (praying when blessed) and could treat shards as sacr
 3. Shard placement: fixed or random per game? Does collecting require fighting the rocks, or only digging through them?
 4. How do the rocks guard a shard: ordinary-looking boulders that wake up near the player, a new dormant enemy, or a ring of boulders broken with the pickaxe?
 5. Is there an ending (gather all shards, or choose to stay mortal), or open-ended progression?
+
+## Growth (built)
+Third shard, the **Shard of Growth**, placed like the others (far from the shrine, golems around it). Taking it shows a
+Growth button left of the explore button. Click it to arm the power (Esc or click again to put it away), then right-click
+anything that grows: a sprout, young tree, stump, young bush, young wild plant or crop. Cost: time. The effect comes one
+second after the cast, with a vfx (`growth_vfx.gd`), and only one cast can be under way at a time. Range: anywhere visible.
+Targets implement `can_grow()` and `grow_now()`. Tests: `tests/test_growth_power.gd`.
 
 ## First slice (built)
 Two shards, **Time** (unlocks the freeze / play / fast-forward buttons) and **Sight** (unlocks explore mode). They lie
@@ -51,5 +58,6 @@ order; no energy cost yet; NPCs just flee from golems. A missing golem is replac
 - [x] Shard prop and placement far from the spawn (Time, Sight)
 - [x] Guardian rocks behaviour (golems)
 - [x] Gate the freeze/fast-forward and explore buttons behind shards
-- [ ] More shards for the later powers
+- [x] Growth (third shard, aimed power with a one second cast)
+- [ ] More shards for the later powers (Bless, Summon, Smite)
 - [ ] Targeted powers (growth, bless, summon, smite) and the energy resource, if kept

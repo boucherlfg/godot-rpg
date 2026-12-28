@@ -81,6 +81,24 @@ func hit() -> bool:
 	return true
 
 
+## The power of Growth: whether there is something left to grow (a sprout, a young tree, a stump).
+func can_grow() -> bool:
+	return stage != Stage.MATURE or is_stump
+
+
+## The power of Growth: a mature tree at once.
+func grow_now() -> void:
+	if is_stump:
+		_regrow()
+	else:
+		stage = Stage.MATURE
+		texture = MATURE_TEX
+		hp = MAX_HP
+		shake = SHAKE_TIME
+	set_process(true)
+	_sync_slow()
+
+
 func _regrow() -> void:
 	is_stump = false
 	cleared = false

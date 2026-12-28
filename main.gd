@@ -69,7 +69,7 @@ const SHRINE_OFFSET := Vector2(0, -130) # from the world centre (where the playe
 const SKELETON_SCALE := 3.0
 const GOLEM_SCALE := 3.5
 const SHARD_SCALE := 3.0
-const SHARD_POWERS := ["time", "sight"] # one shard each (see POWER_TEXT)
+const SHARD_POWERS := ["time", "sight", "growth"] # one shard each (see POWER_TEXT)
 const SHARD_DIST_MIN := 1800.0 # from the shrine
 const SHARD_DIST_MAX := 9000.0
 const SHARD_SPACING := 1500.0 # from each other and from the starting villages
@@ -130,6 +130,8 @@ var cam: Camera2D
 var speed_panel: Control # the time buttons: unlocked by the shard of time
 var chest_panel: Control
 var explore_btn: Control
+var growth_btn: Control # arms the power of Growth
+var growth_busy := false # a cast is under way (it takes a second)
 var hud_group: Control # the HUD: hidden while the player is dead or has not spawned yet
 var relations: Node # how villagers and goblins feel about the player
 var clock := 0.0
@@ -205,7 +207,14 @@ func _ready() -> void:
 	explore_btn = preload("res://explore_button.gd").new()
 	explore_btn.toggled.connect(_set_explore)
 	hud_group.add_child(explore_btn)
-	player.health_changed.connect(func(): if player.dead: explore_btn.set_on(false))
+	growth_btn = preload("res://power_button.gd").new()
+	growth_btn.power = "growth"
+	growth_btn.toggled.connect(func(power, on): player.armed_power = power if on else "")
+	hud_group.add_child(growth_btn)
+	player.health_changed.connect(func():
+		if player.dead:
+			explore_btn.set_on(false)
+			growth_btn.set_on(false))
 	player.power_gained.connect(_on_power_gained)
 	_apply_powers()
 	hud.drop_requested.connect(_on_inventory_drop)
@@ -261,6 +270,9 @@ func _set_explore(on: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and growth_btn.on:
+		growth_btn.set_on(false) # Esc puts the armed power away
+		return
 	if not player.exploring:
 		return
 	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
@@ -282,9 +294,12 @@ func _apply_powers() -> void:
 	explore_btn.visible = player.powers.has("sight")
 	if not explore_btn.visible:
 		explore_btn.set_on(false)
+	growth_btn.visible = player.powers.has("growth")
+	if not growth_btn.visible:
+		growth_btn.set_on(false)
 
 
-const POWER_TEXT := {"time": "You regained the power over Time", "sight": "You regained the power of Sight"}
+const POWER_TEXT := {"time": "You regained the power over Time", "sight": "You regained the power of Sight", "growth": "You regained the power of Growth"}
 
 
 func _on_power_gained(power: String) -> void:
@@ -306,6 +321,37 @@ func _on_power_gained(power: String) -> void:
 	tw.tween_interval(3.0)
 	tw.tween_property(toast, "modulate:a", 0.0, 1.5)
 	tw.tween_callback(toast.queue_free)
+
+
+# --- powers ---------------------------------------------------------------------------------------
+
+## The power `power` (armed with its button) is cast at world point p.
+func cast_power(power: String, p: Vector2) -> void:
+	match power:
+		"growth":
+			_cast_growth(p)
+
+
+## Growth: whatever grows at p (a tree, a stump, a bush, a plant, a crop in a field) is fully grown one second later,
+## wherever the player can see it. Only one cast at a time: the second it takes is the cost.
+func _cast_growth(p: Vector2) -> void:
+	if growth_busy:
+		return
+	var best: Node2D = null
+	for group in ["trees", "bushes", "plants"]:
+		for n in get_tree().get_nodes_in_group(group):
+			if n.hover_contains(p) and n.can_grow() and (best == null or n.position.y > best.position.y):
+				best = n
+	if best == null:
+		return
+	growth_busy = true
+	var vfx := preload("res://growth_vfx.gd").new()
+	vfx.position = best.position
+	add_child(vfx)
+	vfx.finished.connect(func():
+		growth_busy = false
+		if is_instance_valid(best) and best.can_grow():
+			best.grow_now())
 
 
 func _on_tree_chopped(tree: Node2D) -> void:

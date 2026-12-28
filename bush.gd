@@ -55,6 +55,18 @@ func _set_stage(s: int) -> void:
 			hp = BERRY_DATA.hit_points
 
 
+## The power of Growth: whether it is not yet a berry bush.
+func can_grow() -> bool:
+	return not cleared and stage != Stage.BERRY
+
+
+## The power of Growth: a ripe berry bush at once.
+func grow_now() -> void:
+	_set_stage(Stage.BERRY)
+	shake = SHAKE_TIME
+	set_process(true)
+
+
 ## Returns true when this swing finished the bush off (berries picked or bush chopped down).
 func hit() -> bool:
 	if cleared or stage == Stage.YOUNG:

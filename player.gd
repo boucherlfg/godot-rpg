@@ -53,6 +53,7 @@ var moving := false
 var phase := 0.0
 
 var build_target: Node2D = null # an unfinished house, tent, farm or chest the player is helping to build
+var armed_power := "" # a power waiting for a target: the next right click casts it
 var powers := {} # power id -> true: the godly powers regained from shards ("time", "sight")
 var shard_target: Node2D = null # a shard the player is walking to, to take
 var chest_target: Node2D = null # their own chest the player is walking to, to disassemble
@@ -93,7 +94,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			holding = true
 			_walk_to(get_global_mouse_position())
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			_try_attack(get_global_mouse_position())
+			right_click(get_global_mouse_position())
+
+
+## A right click at world point p: casts the armed power, or else acts on what is there (see _try_attack).
+func right_click(p: Vector2) -> void:
+	if armed_power != "":
+		world.cast_power(armed_power, p)
+	else:
+		_try_attack(p)
 
 
 func _walk_to(p: Vector2) -> void:

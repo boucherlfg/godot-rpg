@@ -87,6 +87,20 @@ func tooltip_title() -> String:
 	return "Wild " + veg
 
 
+## The power of Growth: whether it is not yet ripe.
+func can_grow() -> bool:
+	return not cleared and stage < RIPE_STAGE
+
+
+## The power of Growth: ripe at once.
+func grow_now() -> void:
+	stage = RIPE_STAGE
+	texture = stage_textures(veg)[stage]
+	remove_from_group("slow")
+	shake = 0.15
+	set_process(true)
+
+
 func hover_contains(p: Vector2) -> bool:
 	return contains_point(p)
 
