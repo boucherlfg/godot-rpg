@@ -43,6 +43,12 @@ anything that grows: a sprout, young tree, stump, young bush, young wild plant o
 second after the cast, with a vfx (`growth_vfx.gd`), and only one cast can be under way at a time. Range: anywhere visible.
 Targets implement `can_grow()` and `grow_now()`. Tests: `tests/test_growth_power.gd`.
 
+## Shortcuts and the cheat
+Once a power is unlocked it has a key: **Space** freezes or unfreezes time, **F** fast-forwards (again: back to normal),
+**E** explore mode, **G** arms Growth (again, or Esc: put it away). The keys are drawn in the corner of the buttons.
+Cheat: **F8** unlocks every power at once. Handled in `main.gd` (`_power_key`); tests: `tests/test_power_keys.gd`.
+New powers should get a key and an entry there.
+
 ## First slice (built)
 Two shards, **Time** (unlocks the freeze / play / fast-forward buttons) and **Sight** (unlocks explore mode). They lie
 1800-3000 px from the shrine, at least 1500 px from each other and from the starting villages, in a cleared patch, each

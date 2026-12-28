@@ -48,3 +48,4 @@ func _draw() -> void:
 	var c := size / 2.0 + Vector2(-2, -2)
 	draw_arc(c, 8.0, 0.0, TAU, 20, col, 2.5)
 	draw_line(c + Vector2(6, 6), c + Vector2(12, 12), col, 3.5)
+	draw_string(ThemeDB.fallback_font, Vector2(3, 11), "E", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.6)) # its keyboard shortcut

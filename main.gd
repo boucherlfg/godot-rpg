@@ -270,6 +270,9 @@ func _set_explore(on: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and _power_key(event.keycode):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and growth_btn.on:
 		growth_btn.set_on(false) # Esc puts the armed power away
 		return
@@ -305,8 +308,13 @@ const POWER_TEXT := {"time": "You regained the power over Time", "sight": "You r
 func _on_power_gained(power: String) -> void:
 	_apply_powers()
 	_spawn_vfx(player.position)
+	_toast(POWER_TEXT[power])
+
+
+## A line of text in the upper middle of the screen that fades away.
+func _toast(text: String) -> void:
 	var toast := Label.new()
-	toast.text = POWER_TEXT[power]
+	toast.text = text
 	toast.add_theme_font_size_override("font_size", 28)
 	toast.add_theme_color_override("font_color", Color("ffd54f"))
 	toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -323,35 +331,40 @@ func _on_power_gained(power: String) -> void:
 	tw.tween_callback(toast.queue_free)
 
 
-# --- powers ---------------------------------------------------------------------------------------
+## Cheat (F8): every power at once, without finding the shards.
+func unlock_all_powers() -> void:
+	for power in SHARD_POWERS:
+		player.powers[power] = true
+	_apply_powers()
+	_toast("All powers unlocked (cheat)")
 
-## The power `power` (armed with its button) is cast at world point p.
-func cast_power(power: String, p: Vector2) -> void:
-	match power:
-		"growth":
-			_cast_growth(p)
 
-
-## Growth: whatever grows at p (a tree, a stump, a bush, a plant, a crop in a field) is fully grown one second later,
-## wherever the player can see it. Only one cast at a time: the second it takes is the cost.
-func _cast_growth(p: Vector2) -> void:
-	if growth_busy:
-		return
-	var best: Node2D = null
-	for group in ["trees", "bushes", "plants"]:
-		for n in get_tree().get_nodes_in_group(group):
-			if n.hover_contains(p) and n.can_grow() and (best == null or n.position.y > best.position.y):
-				best = n
-	if best == null:
-		return
-	growth_busy = true
-	var vfx := preload("res://growth_vfx.gd").new()
-	vfx.position = best.position
-	add_child(vfx)
-	vfx.finished.connect(func():
-		growth_busy = false
-		if is_instance_valid(best) and best.can_grow():
-			best.grow_now())
+## Keyboard shortcuts for the powers (once unlocked) and the cheat. Returns whether the key was used.
+##   Space: freeze / unfreeze time   F: fast forward   E: explore mode   G: Growth   F8: unlock every power
+func _power_key(key: int) -> bool:
+	if key == KEY_F8:
+		unlock_all_powers()
+		return true
+	if player.dead or not hud_group.visible:
+		return false
+	match key:
+		KEY_SPACE:
+			if speed_panel.visible:
+				speed_panel.toggle_freeze()
+				return true
+		KEY_F:
+			if speed_panel.visible:
+				speed_panel.toggle_fast()
+				return true
+		KEY_E:
+			if explore_btn.visible:
+				explore_btn.set_on(not explore_btn.on)
+				return true
+		KEY_G:
+			if growth_btn.visible:
+				growth_btn.set_on(not growth_btn.on)
+				return true
+	return false
 
 
 func _on_tree_chopped(tree: Node2D) -> void:

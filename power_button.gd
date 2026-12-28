@@ -7,6 +7,7 @@ signal toggled(power: String, on: bool)
 const BTN := Vector2(44, 34)
 const MARGIN := 12.0
 const SPEED_PANEL_W := 144.0 # width of speed_panel.gd
+const KEYS := {"growth": "G"} # the keyboard shortcuts (see main.gd)
 const HINTS := {"growth": "Right-click something that grows (Esc to cancel)"}
 
 var power := "growth"
@@ -53,6 +54,7 @@ func _draw() -> void:
 	draw_line(c + Vector2(0, 11), c + Vector2(0, -2), col, 3.0)
 	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -2), c + Vector2(-11, -6), c + Vector2(-9, -12), c + Vector2(0, -6)]), col)
 	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4), c + Vector2(10, -9), c + Vector2(11, -15), c + Vector2(0, -8)]), col)
+	draw_string(ThemeDB.fallback_font, Vector2(3, 11), KEYS.get(power, ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.6))
 	if on:
 		var font := ThemeDB.fallback_font
 		var hint: String = HINTS.get(power, "")
