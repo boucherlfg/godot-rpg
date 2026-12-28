@@ -14,6 +14,7 @@ const SPAWN_CLEAR := 140.0
 # Procedural placement rule: dens, shards and villages (starting ones and the ones scouts found) are never placed closer
 # than this to the player's spawn point (the shrine).
 const SPAWN_SAFE_DIST := 1000.0
+const VILLAGE_DEN_DIST := 900.0 # the starting villages are not settled this close to a wolf den (dens and rocks both like the high ground)
 
 # New sprouts appear at random spots every SPROUT_MIN-SPROUT_MAX seconds, up to MAX_TREES tree spots.
 const SPROUT_MIN := 60.0
@@ -90,6 +91,7 @@ const HOUSE_SCALE := 3.0
 const MOVE_IN_MIN := 90.0 # seconds between newcomers (while there is room in the homes)
 const MOVE_IN_MAX := 150.0
 
+const Terrain := preload("res://terrain.gd")
 const ShardScript := preload("res://shard.gd")
 const GolemScript := preload("res://golem.gd")
 const TreeScript := preload("res://tree.gd")
@@ -149,6 +151,8 @@ var marker_time := 0.0
 
 func _ready() -> void:
 	y_sort_enabled = true # trees and player overlap correctly by depth
+	Terrain.generate(WORLD_TILES, TILE_PX, WORLD_SIZE / 2.0 + SHRINE_OFFSET) # the ground: grass, dirt, gravel, sand, water
+	add_child(preload("res://terrain_view.gd").new())
 	inventory = preload("res://inventory.gd").new()
 	add_child(inventory)
 	relations = preload("res://relations.gd").new()
@@ -322,7 +326,7 @@ func _drop_items(at: Vector2, item: String, count: int) -> void:
 		drop.item = item
 		drop.position = at
 		add_child(drop)
-		var dest := at + Vector2(randf_range(-34, 34), randf_range(10, 32))
+		var dest := Terrain.step(at, at + Vector2(randf_range(-34, 34), randf_range(10, 32))) # (never into the water)
 		var tw := drop.create_tween()
 		tw.tween_property(drop, "position", dest, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -341,7 +345,7 @@ func _disassemble_chest(chest: Node2D) -> void:
 		drop.count = held[item]
 		drop.position = chest.position
 		add_child(drop)
-		var dest: Vector2 = chest.position + Vector2(randf_range(-40, 40), randf_range(10, 40))
+		var dest: Vector2 = Terrain.step(chest.position, chest.position + Vector2(randf_range(-40, 40), randf_range(10, 40)))
 		drop.create_tween().tween_property(drop, "position", dest, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	chest.queue_free()
 
@@ -365,6 +369,7 @@ func _on_inventory_drop(slot: int, screen_pos: Vector2) -> void:
 	var dest := player.position + to.limit_length(DROP_REACH)
 	if to.length() < 24.0:
 		dest = player.position + Vector2(0, 28)
+	dest = Terrain.step(player.position, dest) # (never into the water)
 	var drop := DropScript.new()
 	drop.item = s["item"]
 	drop.count = s["count"]
@@ -434,29 +439,29 @@ func _spawn_trees(spawn: Vector2) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12345
 
-	for p in _scatter(rng, TREE_COUNT, TREE_SPACING, spawn):
+	for p in _scatter(rng, TREE_COUNT, TREE_SPACING, spawn, SPAWN_CLEAR, "grows"):
 		_add_tree(p)
-	for p in _scatter(rng, BOULDER_COUNT, BOULDER_SPACING, spawn):
+	for p in _scatter(rng, BOULDER_COUNT, BOULDER_SPACING, spawn, SPAWN_CLEAR, "rock"):
 		_add_boulder(p)
-	for p in _scatter(rng, WILD_START, WILD_SPACING, spawn):
+	for p in _scatter(rng, WILD_START, WILD_SPACING, spawn, SPAWN_CLEAR, "grows"):
 		_add_plant(p, PlantScript.pick_random_veg(), randi_range(0, 2)) # like farmin: random stages
-	for p in _scatter(rng, BUSH_START, BUSH_SPACING, spawn):
+	for p in _scatter(rng, BUSH_START, BUSH_SPACING, spawn, SPAWN_CLEAR, "grows"):
 		_add_bush(p, BushScript.Stage.BUSH)
-	for p in _scatter(rng, BURROW_COUNT, BURROW_SPACING, spawn):
+	for p in _scatter(rng, BURROW_COUNT, BURROW_SPACING, spawn, SPAWN_CLEAR, "burrow"):
 		_add_burrow(p) # rabbits only come out later, on the burrow's timer
-	for p in _scatter(rng, DEN_COUNT, DEN_SPACING, spawn, SPAWN_SAFE_DIST):
+	for p in _scatter(rng, DEN_COUNT, DEN_SPACING, spawn, SPAWN_SAFE_DIST, "den"):
 		_add_den(p) # same for wolves
 
 
 ## Picks `count` random world positions, each at least `spacing` from everything already
 ## placed (trees and boulders) and SPAWN_CLEAR from the spawn point, and reserves them.
-func _scatter(rng: RandomNumberGenerator, count: int, spacing: float, spawn: Vector2, min_spawn_dist := SPAWN_CLEAR) -> Array[Vector2]:
+func _scatter(rng: RandomNumberGenerator, count: int, spacing: float, spawn: Vector2, min_spawn_dist := SPAWN_CLEAR, rule := "other") -> Array[Vector2]:
 	var spots: Array[Vector2] = []
 	var attempts := 0
 	while spots.size() < count and attempts < count * 30:
 		attempts += 1
 		var p := Vector2(rng.randf_range(40, WORLD_SIZE.x - 40), rng.randf_range(90, WORLD_SIZE.y - 20))
-		if p.distance_to(spawn) < min_spawn_dist or not _is_free(p, spacing):
+		if p.distance_to(spawn) < min_spawn_dist or not Terrain.allows(rule, p) or not _is_free(p, spacing):
 			continue
 		_reserve(p)
 		spots.append(p)
@@ -529,7 +534,7 @@ func _spawn_wild_plant() -> void:
 		return
 	for attempt in 40:
 		var p := _random_world_point()
-		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not _is_free(p, WILD_SPACING):
+		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not Terrain.allows("grows", p) or not _is_free(p, WILD_SPACING):
 			continue
 		_reserve(p)
 		_add_plant(p, PlantScript.pick_random_veg(), 0)
@@ -540,9 +545,9 @@ func _spawn_wild_plant() -> void:
 func _spawn_boulder() -> void:
 	if get_tree().get_nodes_in_group("boulders").size() >= MAX_BOULDERS:
 		return
-	for attempt in 40:
+	for attempt in 150: # (boulders only come up on gravel, which is a small part of the world)
 		var p := _random_world_point()
-		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not _is_free(p, BOULDER_SPACING):
+		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not Terrain.allows("rock", p) or not _is_free(p, BOULDER_SPACING):
 			continue
 		_reserve(p)
 		_add_boulder(p)
@@ -580,7 +585,8 @@ func can_plant_at(p: Vector2, item := "acorn") -> bool:
 		pass # only needs a free spot
 	elif get_tree().get_nodes_in_group("trees").size() >= MAX_TREES:
 		return false
-	return Rect2(40, 90, WORLD_SIZE.x - 80, WORLD_SIZE.y - 110).has_point(p) and _is_free(p, TREE_SPACING)
+	var rule := "other" if kind == "grave" or kind == "chest" else "grows" # anything that grows needs grass
+	return Rect2(40, 90, WORLD_SIZE.x - 80, WORLD_SIZE.y - 110).has_point(p) and Terrain.allows(rule, p) and _is_free(p, TREE_SPACING)
 
 
 ## Plants a sprout (acorn), young bush (berry), wild plant (vegetable) or buries a bone (grave) at p. Returns false if the spot is no longer free.
@@ -771,7 +777,7 @@ func _spawn_bush() -> void:
 		return
 	for attempt in 40:
 		var p := _random_world_point()
-		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not _is_free(p, BUSH_SPACING):
+		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not Terrain.allows("grows", p) or not _is_free(p, BUSH_SPACING):
 			continue
 		_reserve(p)
 		_add_bush(p, BushScript.Stage.YOUNG)
@@ -785,7 +791,7 @@ func _spawn_sprout() -> void:
 		return
 	for attempt in 40:
 		var p := _random_world_point()
-		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not _is_free(p, TREE_SPACING):
+		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not Terrain.allows("grows", p) or not _is_free(p, TREE_SPACING):
 			continue
 		_reserve(p)
 		_add_tree(p).make_sprout()
@@ -800,16 +806,21 @@ func _spawn_folk(spawn: Vector2) -> void:
 	for species in Data.FOLK:
 		var d: Resource = Data.prop(species)
 		var at := WORLD_SIZE / 2.0
-		for attempt in 100:
-			at = spawn + Vector2.from_angle(randf() * TAU) * randf_range(maxf(d.start_distance.x, SPAWN_SAFE_DIST), maxf(d.start_distance.y, SPAWN_SAFE_DIST))
-			if inner.has_point(at) and taken.all(func(t): return at.distance_to(t) > 1300.0):
+		var needs_rocks: bool = d.home_cost.has("rock") # (the village builds with rocks: it settles near some gravel)
+		for attempt in 200:
+			var reach := 1.0 + attempt / 100.0 # looks farther out if nothing suitable is found
+			at = spawn + Vector2.from_angle(randf() * TAU) * randf_range(maxf(d.start_distance.x, SPAWN_SAFE_DIST), maxf(d.start_distance.y, SPAWN_SAFE_DIST)) * reach
+			if inner.has_point(at) and Terrain.allows_area("other", at, Vector2(80, 80)) and Terrain.region_at(at) == Terrain.region_at(spawn) \
+					and taken.all(func(t): return at.distance_to(t) > 1300.0) \
+					and get_tree().get_nodes_in_group("dens").all(func(den): return den.position.distance_to(at) > VILLAGE_DEN_DIST) \
+					and (not needs_rocks or Terrain.count_near(Terrain.GRAVEL, at, 700.0) >= Terrain.GRAVEL_NEAR_VILLAGE):
 				break
 		taken.append(at)
 		var vid := new_village(species)
 		for i in d.start_count:
 			for attempt in 40:
 				var p := at + Vector2(randf_range(-50, 50), randf_range(-50, 50))
-				if rect.has_point(p) and _is_free(p, 24.0):
+				if rect.has_point(p) and not Terrain.is_water(p) and _is_free(p, 24.0):
 					_add_folk(p, species, vid, true)
 					break
 
@@ -824,7 +835,8 @@ func _spawn_shards(spawn: Vector2) -> void:
 		var at := Vector2.INF
 		for attempt in 200:
 			var p := spawn + Vector2.from_angle(randf() * TAU) * randf_range(SHARD_DIST_MIN, SHARD_DIST_MAX)
-			if inner.has_point(p) and p.distance_to(spawn) >= SPAWN_SAFE_DIST and _is_free(p, 110.0) and taken.all(func(t): return p.distance_to(t) > SHARD_SPACING):
+			if inner.has_point(p) and p.distance_to(spawn) >= SPAWN_SAFE_DIST and Terrain.allows_area("other", p, Vector2(130, 130)) \
+					and Terrain.region_at(p) == Terrain.region_at(spawn) and _is_free(p, 110.0) and taken.all(func(t): return p.distance_to(t) > SHARD_SPACING):
 				at = p
 				break
 		if at == Vector2.INF:
@@ -838,11 +850,11 @@ func _spawn_shards(spawn: Vector2) -> void:
 		shard.scale = Vector2(SHARD_SCALE, SHARD_SCALE)
 		shard.position = at
 		shard.max_golems = GOLEMS_PER_SHARD
-		shard.golem_wanted.connect(func(s): _add_golem(s, s.position + Vector2.from_angle(randf() * TAU) * 85.0))
+		shard.golem_wanted.connect(func(s): _add_golem(s, _golem_spot(s)))
 		add_child(shard)
 		var spread := randf() * TAU
 		for i in GOLEMS_PER_SHARD:
-			_add_golem(shard, at + Vector2.from_angle(spread + TAU * i / GOLEMS_PER_SHARD) * 85.0)
+			_add_golem(shard, _ring_spot(at, spread + TAU * i / GOLEMS_PER_SHARD))
 
 
 ## Removes the trees, boulders, bushes and plants within `radius` of p (a clearing for a shard and its golems).
@@ -853,6 +865,20 @@ func _clear_around(p: Vector2, radius: float) -> void:
 				_unreserve(n.position)
 				n.remove_from_group(g)
 				n.queue_free()
+
+
+## A spot on the ring around the shard where a new golem may appear (never in the water).
+func _golem_spot(shard: Node2D) -> Vector2:
+	return _ring_spot(shard.position, randf() * TAU)
+
+
+## The spot at `angle` on the ring around a shard; if that is water, the next free angle round the ring.
+func _ring_spot(center: Vector2, angle: float) -> Vector2:
+	for i in 16:
+		var p := center + Vector2.from_angle(angle + TAU * i / 16.0) * 85.0
+		if not Terrain.is_water(p):
+			return p
+	return center + Vector2(0, 40)
 
 
 func _add_golem(shard: Node2D, p: Vector2) -> Node2D:
@@ -896,11 +922,13 @@ func _add_folk(p: Vector2, species: String, village: int, supplies := false) -> 
 
 ## A free spot for a house or farm: between min_r and max_r of `near`, `spacing` from everything, inside the world.
 ## Returns Vector2.INF when none was found.
-func find_build_spot(near: Vector2, min_r: float, max_r: float, spacing: float) -> Vector2:
+func find_build_spot(near: Vector2, min_r: float, max_r: float, spacing: float, rule := "other", half := Vector2(36, 36)) -> Vector2:
 	var area := Rect2(80, 140, WORLD_SIZE.x - 160, WORLD_SIZE.y - 200)
+	var region := Terrain.region_at(near)
 	for attempt in 60:
 		var p := near + Vector2.from_angle(randf() * TAU) * randf_range(min_r, max_r)
-		if area.has_point(p) and _is_free(p, spacing) and p.distance_to(player.position) > 60.0:
+		if area.has_point(p) and Terrain.region_at(p) == region and Terrain.allows_area(rule, p, half) \
+				and _is_free(p, spacing) and p.distance_to(player.position) > 60.0:
 			return p
 	return Vector2.INF
 
@@ -995,12 +1023,13 @@ func _move_in(at: Vector2, village: int) -> void:
 
 # --- scouting parties ---------------------------------------------------------------------------------
 
-## A random waypoint anywhere inside the world, except near the player's spawn point (scouts found villages there).
-func _scout_point() -> Vector2:
+## A random waypoint anywhere inside the world, except near the player's spawn point (scouts found villages there)
+## and except in the water. With a `region` (see terrain.gd) it is on that stretch of land, so that the scouts can walk there.
+func _scout_point(region := -1) -> Vector2:
 	var p := Vector2.ZERO
-	for attempt in 50:
+	for attempt in 100:
 		p = Vector2(randf_range(300, WORLD_SIZE.x - 300), randf_range(400, WORLD_SIZE.y - 300))
-		if p.distance_to(player.spawn_point) >= SPAWN_SAFE_DIST:
+		if p.distance_to(player.spawn_point) >= SPAWN_SAFE_DIST and not Terrain.is_water(p) and (region < 0 or Terrain.region_at(p) == region):
 			break
 	return p
 
@@ -1024,7 +1053,7 @@ func _check_scouts(delta: float) -> void:
 		var id := next_party
 		next_party += 1
 		var party := {"village": v, "species": village_species[v], "left": PARTY_TIME, "alerted": false,
-				"dest": _scout_point(), "members": []}
+				"dest": _scout_point(Terrain.region_at(ready[0].position)), "region": Terrain.region_at(ready[0].position), "members": []}
 		parties[id] = party
 		var spread := randf() * TAU
 		for i in SCOUT_PARTY: # they keep their distance: each walks to its own spot on a ring around the waypoint
@@ -1054,7 +1083,7 @@ func party_arrived(id: int) -> void:
 	if party["alerted"]:
 		party["dest"] = party["dest"] + Vector2(randf_range(-250, 250), randf_range(-250, 250))
 	else:
-		party["dest"] = _scout_point()
+		party["dest"] = _scout_point(party.get("region", -1))
 
 
 func _update_parties(delta: float) -> void:
@@ -1131,11 +1160,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	# Tile the 16px grass texture at 4x scale over the whole world.
-	var grass: Texture2D = preload("res://assets/grass.png")
-	draw_set_transform(Vector2.ZERO, 0, Vector2(4, 4))
-	draw_texture_rect(grass, Rect2(Vector2.ZERO, WORLD_SIZE / 4.0), true)
-	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	# (the ground itself is drawn by terrain_view.gd)
 	for farm in get_tree().get_nodes_in_group("farms"):
 		farm.draw_soil(self)
 	if marker_time > 0.0:

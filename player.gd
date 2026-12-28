@@ -10,6 +10,7 @@ signal power_gained(power: String) # the player took a shard and got that power 
 signal disassemble_chest(chest: Node2D) # the player reached one of their own chests to take it apart
 signal spawned # the player appeared (first spawn or respawn)
 
+const Terrain := preload("res://terrain.gd")
 const SPEED := 220.0
 const FRAME_H := 28
 const SPRITE_SCALE := 2.0
@@ -416,11 +417,14 @@ func _process(delta: float) -> void:
 	if moving:
 		var to := target - position
 		var step := SPEED * delta
+		var before := position
 		if to.length() <= step:
-			position = target
+			position = Terrain.step(before, target)
 			moving = false
 		else:
-			position += to.normalized() * step
+			position = Terrain.step(before, before + to.normalized() * step) # (can't walk into water)
+			if position.distance_squared_to(before) < 0.0001:
+				moving = false # blocked by a lake: stops at the shore
 	position = position.clamp(world_rect.position, world_rect.end)
 	_pick_up_drops(delta)
 

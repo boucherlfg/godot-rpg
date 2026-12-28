@@ -19,6 +19,7 @@ signal died(villager: Node2D, prop_id: String)
 enum Task { IDLE, WALK, EAT, CHOP, MINE, HUNT, FORAGE, PICKUP, BUILD, PLANT, FLEE, FIGHT, WITHDRAW, DEPOSIT, RAISE, SCOUT }
 
 const Health := preload("res://health.gd")
+const Terrain := preload("res://terrain.gd")
 const Data := preload("res://data/data.gd")
 const Farm := preload("res://farm.gd")
 const Chest := preload("res://chest.gd")
@@ -40,6 +41,8 @@ const NECRO_HP := 3 # necromancers are not fighters: frail...
 const NECRO_SWING := 1.8 # ...slow...
 const NECRO_HIT_CHANCE := 0.5 # ...and half of their blows miss
 
+const STUCK_GIVE_UP := 1.5
+const AVOID_TIME := 30.0
 const SPEED := 85.0
 const FLEE_SPEED := 120.0
 const SEEK_RANGE := 700.0
@@ -98,6 +101,9 @@ var flee_left := 0.0
 var phase := 0.0
 var lean := 0.0
 var scan_left := randf_range(0.0, 0.4)
+var stuck_t := 0.0 # seconds it has been blocked on its way somewhere
+var avoid: Node2D = null # a target it could not reach: left alone for AVOID_TIME seconds
+var avoid_left := 0.0
 
 
 func _init() -> void:
@@ -251,6 +257,10 @@ static func _claimers(n: Node) -> Array:
 
 ## Whether there is room for this NPC to work on `n` for task `t`.
 func _open(n: Node, t: Task) -> bool:
+	if n == avoid and avoid_left > 0.0:
+		return false
+	if Terrain.region_at(n.position) != Terrain.region_at(position): # across the water: it can't get there
+		return false
 	var a := _claimers(n)
 	return a.has(self) or a.size() < LIMITS[t]
 
@@ -283,6 +293,8 @@ func _wander() -> void:
 	var near: Vector2 = _village_center()
 	dest = (near if near != Vector2.INF and randf() < 0.6 else position) + Vector2.from_angle(randf() * TAU) * randf_range(40.0, 180.0)
 	dest = dest.clamp(world_rect.position, world_rect.end)
+	if Terrain.is_water(dest):
+		dest = position
 	_release()
 	task = Task.WALK
 	target = null
@@ -346,7 +358,10 @@ func _necromancer_step() -> void:
 	if best != null:
 		_start(Task.RAISE, best)
 		return
-	dest = (position + Vector2.from_angle(randf() * TAU) * randf_range(NECRO_ROAM_MIN, NECRO_ROAM_MAX)).clamp(world_rect.position, world_rect.end)
+	for attempt in 10: # somewhere on dry land, on its own island
+		dest = (position + Vector2.from_angle(randf() * TAU) * randf_range(NECRO_ROAM_MIN, NECRO_ROAM_MAX)).clamp(world_rect.position, world_rect.end)
+		if not Terrain.is_water(dest) and Terrain.region_at(dest) == Terrain.region_at(position):
+			break
 	_release()
 	task = Task.WALK
 	target = null
@@ -593,7 +608,9 @@ func _build_or_gather(kind: String, cost: Dictionary) -> bool:
 		var near: Vector2 = _village_center()
 		if near == Vector2.INF:
 			near = position
-		var p: Vector2 = world.find_build_spot(near, 70.0, 300.0, {"farm": 112.0, "chest": 70.0}.get(kind, 96.0))
+		var farm := kind == "farm" # crops need grass under the whole field
+		var p: Vector2 = world.find_build_spot(near, 70.0, 300.0, {"farm": 112.0, "chest": 70.0}.get(kind, 96.0),
+				"grows" if farm else "other", Vector2(58, 56) if farm else Vector2(36, 36))
 		if p == Vector2.INF:
 			return false
 		_spend(cost)
@@ -770,13 +787,25 @@ func _step_to(p: Vector2, speed: float, delta: float) -> bool:
 	if to.length() <= speed * delta:
 		position = p
 		return true
-	position += to.normalized() * speed * delta
+	var before := position
+	position = Terrain.step(before, before + to.normalized() * speed * delta) # (it can't walk into water)
 	position = position.clamp(world_rect.position, world_rect.end)
+	if position.distance_squared_to(before) < 0.0001: # blocked (a lake in the way): give up on this target for a while
+		stuck_t += delta
+		if stuck_t > STUCK_GIVE_UP:
+			stuck_t = 0.0
+			avoid = target
+			avoid_left = AVOID_TIME
+			_rest(1.0)
+			return false
+	else:
+		stuck_t = 0.0
 	phase += delta * speed * 0.07
 	return false
 
 
 func _process(delta: float) -> void:
+	avoid_left = maxf(0.0, avoid_left - delta)
 	if task != Task.EAT:
 		hunger_left -= delta
 	if hp < max_hp:

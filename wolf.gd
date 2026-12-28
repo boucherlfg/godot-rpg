@@ -12,6 +12,7 @@ enum State { IDLE, WALK, FOOD, EAT, HUNT, FIGHT, FOLLOW }
 const SHEET: Texture2D = preload("res://assets/wolf.png")
 const Health := preload("res://health.gd")
 const Data := preload("res://data/data.gd")
+const Terrain := preload("res://terrain.gd")
 const DATA: Resource = preload("res://data/props/wolf.tres")
 const WANDER_RADIUS := 200.0
 const WALK_SPEED := 50.0
@@ -27,6 +28,7 @@ const HUNGER_MIN := 40.0
 const HUNGER_MAX := 80.0
 const AGGRO_TIME := 8.0
 const AGGRO_RANGE := 700.0
+const BLOCKED_GIVE_UP := 1.0 # seconds blocked by water before it stops going there
 const BASE_Y := -7.0
 
 var home: Node2D
@@ -50,6 +52,7 @@ var jitter_left := 0.0
 var eat_left := 0.0
 var bite_left := 0.0
 var phase := 0.0
+var blocked_t := 0.0
 
 
 func _init() -> void:
@@ -169,14 +172,29 @@ func _roll_follow_off() -> Vector2:
 	return Vector2.from_angle(randf() * TAU) * randf_range(FOLLOW_STOP * 0.7, FOLLOW_STOP * 2.2)
 
 
+## Blocked by water for too long: forget where it was going.
+func _give_up() -> void: # (the target is left alone: the code that was walking to it may still read it this frame)
+	state = State.IDLE
+	aggro = null
+	pause_left = 1.0
+
+
 func _step_to(p: Vector2, speed: float, delta: float) -> bool:
 	var to := p - position
 	if absf(to.x) > 1.0:
 		flip_h = to.x < 0.0
 	if to.length() <= speed * delta:
-		position = p
+		position = Terrain.step(position, p)
 		return true
-	position += to.normalized() * speed * delta
+	var before := position
+	position = Terrain.step(before, before + to.normalized() * speed * delta) # (it can't enter water)
+	if position.distance_squared_to(before) < 0.0001: # blocked by a lake: gives up on where it was going
+		blocked_t += delta
+		if blocked_t > BLOCKED_GIVE_UP:
+			blocked_t = 0.0
+			_give_up()
+	else:
+		blocked_t = 0.0
 	phase += delta * speed * 0.1
 	return false
 

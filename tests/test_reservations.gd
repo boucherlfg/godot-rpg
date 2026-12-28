@@ -6,6 +6,7 @@ const DropScript := preload("res://drop.gd")
 
 func _dummy() -> Node2D:
 	var n := Node2D.new()
+	n.position = get_nodes_in_group("folk")[0].position # (on land, on the NPCs' own island: they can reach it)
 	main.add_child(n)
 	return n
 
@@ -42,6 +43,7 @@ func run() -> void:
 		f._release()
 	var drop := DropScript.new()
 	drop.item = "log"
+	drop.position = folk[0].position
 	main.add_child(drop)
 	victim._start(Task.PICKUP, drop)
 	check(f_claimers(victim, drop) == 1, "the NPC holds the item")
