@@ -340,7 +340,7 @@ func unlock_all_powers() -> void:
 
 
 ## Keyboard shortcuts for the powers (once unlocked) and the cheat. Returns whether the key was used.
-##   Space: freeze / unfreeze time   F: fast forward   E: explore mode   G: Growth   F8: unlock every power
+##   E: explore mode (Sight)   G: Growth   F8: unlock every power.   Time has no key: its buttons are always there.
 func _power_key(key: int) -> bool:
 	if key == KEY_F8:
 		unlock_all_powers()
@@ -348,14 +348,6 @@ func _power_key(key: int) -> bool:
 	if player.dead or not hud_group.visible:
 		return false
 	match key:
-		KEY_SPACE:
-			if speed_panel.visible:
-				speed_panel.toggle_freeze()
-				return true
-		KEY_F:
-			if speed_panel.visible:
-				speed_panel.toggle_fast()
-				return true
 		KEY_E:
 			if explore_btn.visible:
 				explore_btn.set_on(not explore_btn.on)
@@ -365,6 +357,37 @@ func _power_key(key: int) -> bool:
 				growth_btn.set_on(not growth_btn.on)
 				return true
 	return false
+
+
+# --- powers ---------------------------------------------------------------------------------------
+
+## The power `power` (armed with its button) is cast at world point p.
+func cast_power(power: String, p: Vector2) -> void:
+	match power:
+		"growth":
+			_cast_growth(p)
+
+
+## Growth: whatever grows at p (a tree, a stump, a bush, a plant, a crop in a field) is fully grown one second later,
+## wherever the player can see it. Only one cast at a time: the second it takes is the cost.
+func _cast_growth(p: Vector2) -> void:
+	if growth_busy:
+		return
+	var best: Node2D = null
+	for group in ["trees", "bushes", "plants"]:
+		for n in get_tree().get_nodes_in_group(group):
+			if n.hover_contains(p) and n.can_grow() and (best == null or n.position.y > best.position.y):
+				best = n
+	if best == null:
+		return
+	growth_busy = true
+	var vfx := preload("res://growth_vfx.gd").new()
+	vfx.position = best.position
+	add_child(vfx)
+	vfx.finished.connect(func():
+		growth_busy = false
+		if is_instance_valid(best) and best.can_grow():
+			best.grow_now())
 
 
 func _on_tree_chopped(tree: Node2D) -> void:

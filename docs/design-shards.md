@@ -44,10 +44,10 @@ second after the cast, with a vfx (`growth_vfx.gd`), and only one cast can be un
 Targets implement `can_grow()` and `grow_now()`. Tests: `tests/test_growth_power.gd`.
 
 ## Shortcuts and the cheat
-Once a power is unlocked it has a key: **Space** freezes or unfreezes time, **F** fast-forwards (again: back to normal),
-**E** explore mode, **G** arms Growth (again, or Esc: put it away). The keys are drawn in the corner of the buttons.
+The powers that are activated have a key once unlocked: **E** explore mode (Sight) and **G** arms Growth (again, or Esc: put
+it away). The keys are drawn in the corner of the buttons. Time is always active (its buttons are just there, no key).
 Cheat: **F8** unlocks every power at once. Handled in `main.gd` (`_power_key`); tests: `tests/test_power_keys.gd`.
-New powers should get a key and an entry there.
+New activated powers should get a key and an entry there.
 
 ## First slice (built)
 Two shards, **Time** (unlocks the freeze / play / fast-forward buttons) and **Sight** (unlocks explore mode). They lie
