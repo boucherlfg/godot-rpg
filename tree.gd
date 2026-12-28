@@ -38,7 +38,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	set_process(stage != Stage.MATURE) # only runs while growing, shaking or regrowing (there are ~2000 trees)
+	set_process(false) # only runs while shaking (there are thousands of trees)
+	_sync_slow()
 
 
 ## Turns this spot into a freshly planted sprout.
@@ -46,7 +47,7 @@ func make_sprout() -> void:
 	stage = Stage.SPROUT
 	texture = SPROUT_TEX
 	grow_left = randf_range(GROW_MIN, GROW_MAX)
-	set_process(true)
+	_sync_slow()
 
 
 func is_mature_tree() -> bool:
@@ -76,6 +77,7 @@ func hit() -> bool:
 		rotation = 0.0
 		regrow_left = randf_range(REGROW_MIN, REGROW_MAX)
 		chopped.emit(self)
+	_sync_slow()
 	return true
 
 
@@ -131,18 +133,8 @@ func contains_point(p: Vector2) -> bool:
 	return Rect2(position + Vector2(-26, -72), Vector2(52, 70)).has_point(p)
 
 
-const SLOW_TICK := 0.4
-var _slow := 0.0
-
-
-func _process(delta: float) -> void:
-	# The slow growth timers only need to tick a few times a second (there are thousands of these nodes);
-	# shaking needs every frame.
-	_slow += delta
-	if shake <= 0.0 and _slow < SLOW_TICK:
-		return
-	delta = _slow
-	_slow = 0.0
+## Growing and regrowing: called a few times a second by main (the group "slow"), not every frame.
+func slow_tick(delta: float) -> void:
 	if stage != Stage.MATURE:
 		grow_left -= delta
 		if grow_left <= 0.0:
@@ -151,10 +143,22 @@ func _process(delta: float) -> void:
 		regrow_left -= delta
 		if regrow_left <= 0.0:
 			_regrow()
+	_sync_slow()
+
+
+## Only in the group while there is something to count down (a sprout, a young tree, a stump).
+func _sync_slow() -> void:
+	if stage != Stage.MATURE or is_stump:
+		add_to_group("slow")
+	else:
+		remove_from_group("slow")
+
+
+## Only runs while shaking.
+func _process(delta: float) -> void:
+	shake -= delta
 	if shake > 0.0:
-		shake -= delta
 		rotation = sin(shake * 70.0) * 0.07 * clampf(shake / SHAKE_TIME, 0.0, 1.0)
 	else:
 		rotation = 0.0
-		if stage == Stage.MATURE and not is_stump:
-			set_process(false)
+		set_process(false)

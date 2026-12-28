@@ -81,6 +81,7 @@ const MAX_VILLAGERS := 14 # per village
 # A village with SCOUT_POP people sends SCOUT_PARTY of them to scout the map. Scouts attack the villages they find;
 # the survivors found a new village after PARTY_TIME seconds. A village sends the next party SCOUT_COOLDOWN later.
 const DEFEND_RADIUS := 1000.0 # members of a village this close to an attack come to its defence
+const SLOW_TICK := 0.4 # seconds between two updates of everything in the group "slow" (growing trees, bushes, plants; burrows, dens)
 const NECRO_CHANCE := 0.35 # chance that a newly founded village has a necromancer
 const SCOUT_POP := 10
 const SCOUT_PARTY := 5
@@ -132,6 +133,7 @@ var explore_btn: Control
 var hud_group: Control # the HUD: hidden while the player is dead or has not spawned yet
 var relations: Node # how villagers and goblins feel about the player
 var clock := 0.0
+var slow_acc := 0.0
 var shed_check_left := 0.0
 var sprout_left := randf_range(SPROUT_MIN, SPROUT_MAX)
 var boulder_left := randf_range(BOULDER_SPAWN_MIN, BOULDER_SPAWN_MAX)
@@ -1130,6 +1132,10 @@ func _on_target_set(pos: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	slow_acc += delta
+	if slow_acc >= SLOW_TICK: # growth and respawn timers: a few times a second instead of every frame
+		get_tree().call_group("slow", "slow_tick", slow_acc)
+		slow_acc = 0.0
 	sprout_left -= delta
 	if sprout_left <= 0.0:
 		sprout_left = randf_range(SPROUT_MIN, SPROUT_MAX)

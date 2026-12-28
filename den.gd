@@ -16,6 +16,7 @@ var spawn_left := randf_range(RESPAWN_MIN, RESPAWN_MAX)
 func _init() -> void:
 	texture = SHEET
 	add_to_group("dens")
+	add_to_group("slow")
 
 
 func live_wolves() -> int:
@@ -31,15 +32,11 @@ func hover_contains(p: Vector2) -> bool:
 	return Rect2(position + Vector2(-30, -26), Vector2(60, 30)).has_point(p)
 
 
-var _slow := 0.0 # the respawn timer only needs to tick once a second (there are hundreds of these)
 
 
-func _process(delta: float) -> void:
-	_slow += delta
-	if _slow < 1.0:
-		return
-	spawn_left -= _slow
-	_slow = 0.0
+## The respawn timer: called a few times a second by main (the group "slow"), not every frame.
+func slow_tick(delta: float) -> void:
+	spawn_left -= delta
 	if spawn_left > 0.0:
 		return
 	spawn_left = randf_range(RESPAWN_MIN, RESPAWN_MAX)

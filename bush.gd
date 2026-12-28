@@ -34,7 +34,7 @@ func setup(start_stage: int) -> void:
 
 
 func _ready() -> void:
-	set_process(stage != Stage.BERRY) # a ripe berry bush has nothing to count down
+	set_process(false) # only runs while shaking
 
 
 func _set_stage(s: int) -> void:
@@ -42,6 +42,10 @@ func _set_stage(s: int) -> void:
 	frame = s
 	remove_from_group("bush_wood")
 	remove_from_group("berry_bushes")
+	if stage == Stage.BERRY:
+		remove_from_group("slow") # a ripe berry bush has nothing to count down
+	else:
+		add_to_group("slow")
 	match stage:
 		Stage.BUSH:
 			add_to_group("bush_wood")
@@ -91,31 +95,26 @@ func contains_point(p: Vector2) -> bool:
 	return not cleared and stage != Stage.YOUNG and hover_contains(p)
 
 
-const SLOW_TICK := 0.4
-var _slow := 0.0
-
-
-func _process(delta: float) -> void:
-	# The slow growth timers only need to tick a few times a second (there are thousands of these nodes);
-	# shaking needs every frame.
-	_slow += delta
-	if shake <= 0.0 and _slow < SLOW_TICK:
+## Growth: called a few times a second by main (the group "slow"), not every frame (there are thousands of these nodes).
+func slow_tick(delta: float) -> void:
+	if stage == Stage.BERRY:
 		return
-	delta = _slow
-	_slow = 0.0
-	if stage != Stage.BERRY:
-		grow_left -= delta
-		if grow_left <= 0.0:
-			if stage == Stage.YOUNG:
-				_set_stage(Stage.BUSH)
-				grow_left = randf_range(GROW_MIN, GROW_MAX)
-			else:
-				_set_stage(Stage.BERRY)
-			shake = SHAKE_TIME
+	grow_left -= delta
+	if grow_left <= 0.0:
+		if stage == Stage.YOUNG:
+			_set_stage(Stage.BUSH)
+			grow_left = randf_range(GROW_MIN, GROW_MAX)
+		else:
+			_set_stage(Stage.BERRY)
+		shake = SHAKE_TIME
+		set_process(true)
+
+
+## Only runs while shaking.
+func _process(delta: float) -> void:
+	shake -= delta
 	if shake > 0.0:
-		shake -= delta
 		offset.x = sin(shake * 90.0) * 1.5
 	else:
 		offset.x = 0.0
-		if stage == Stage.BERRY:
-			set_process(false)
+		set_process(false)

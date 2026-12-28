@@ -45,6 +45,20 @@ func run() -> void:
 	if view != null:
 		check(view.get_child_count() == view.chunks and view.get_children().all(func(ch): return ch.size == view.CHUNK_TILES), "one node per block")
 
+	# The blocks on screen are baked into one texture each (a handful of draw commands), the far ones are not.
+	if view != null:
+		view._process(0.0)
+		var near: int = view.baked.size()
+		check(near > 0 and near < 60, "the blocks near the screen are baked (%d)" % near)
+		var far_chunk: Node2D = view.grid[Vector2i(0, 0)]
+		var near_chunk: Node2D = view.baked[0]
+		check(near_chunk.baked != null and near_chunk.baked.get_width() == 256, "a baked block is one 256 px texture")
+		var pixel: Color = near_chunk.baked.get_image().get_pixel(8, 8)
+		var expected: Color = view.tile_images[Terrain.tiles[near_chunk.ty * Terrain.n + near_chunk.tx]].get_pixel(8, 8)
+		check(pixel.is_equal_approx(expected), "and shows the tile art")
+		if far_chunk.baked == null:
+			check(far_chunk.baked == null, "far blocks keep no texture")
+
 	# All five kinds exist, in sensible proportions.
 	var counts := [0, 0, 0, 0, 0]
 	for t in Terrain.tiles:

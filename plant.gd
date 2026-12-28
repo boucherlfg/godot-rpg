@@ -58,7 +58,9 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	set_process(stage < RIPE_STAGE)
+	set_process(false) # only runs while shaking
+	if stage < RIPE_STAGE:
+		add_to_group("slow")
 
 
 func is_ripe() -> bool:
@@ -94,28 +96,25 @@ func contains_point(p: Vector2) -> bool:
 	return not cleared and Rect2(position + Vector2(-20, -40), Vector2(40, 44)).has_point(p)
 
 
-const SLOW_TICK := 0.4
-var _slow := 0.0
-
-
-func _process(delta: float) -> void:
-	# The slow growth timers only need to tick a few times a second (there are thousands of these nodes);
-	# shaking needs every frame.
-	_slow += delta
-	if shake <= 0.0 and _slow < SLOW_TICK:
+## Growth: called a few times a second by main (the group "slow"), not every frame.
+func slow_tick(delta: float) -> void:
+	if stage >= RIPE_STAGE:
+		remove_from_group("slow")
 		return
-	delta = _slow
-	_slow = 0.0
-	if stage < RIPE_STAGE:
-		grow_left -= delta
-		if grow_left <= 0.0:
-			stage += 1
-			grow_left = randf_range(STAGE_MIN, STAGE_MAX)
-			texture = stage_textures(veg)[stage]
+	grow_left -= delta
+	if grow_left <= 0.0:
+		stage += 1
+		grow_left = randf_range(STAGE_MIN, STAGE_MAX)
+		texture = stage_textures(veg)[stage]
+		if stage >= RIPE_STAGE:
+			remove_from_group("slow")
+
+
+## Only runs while shaking.
+func _process(delta: float) -> void:
+	shake -= delta
 	if shake > 0.0:
-		shake -= delta
 		offset.x = sin(shake * 90.0) * 1.5
 	else:
 		offset.x = 0.0
-		if stage >= RIPE_STAGE:
-			set_process(false)
+		set_process(false)
