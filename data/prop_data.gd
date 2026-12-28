@@ -6,7 +6,7 @@ extends Resource
 @export_enum("none", "axe", "pickaxe") var tool_kind := "none"
 @export var hit_points := 1
 ## What kind of creature it is ("none" for props that aren't creatures); lets the code tell creatures apart.
-@export_enum("none", "villager", "goblin", "rabbit", "wolf", "skeleton", "golem") var species := "none"
+@export_enum("none", "villager", "goblin", "rabbit", "wolf", "skeleton", "golem", "treant") var species := "none"
 ## The bone item it leaves behind ("" if none); the item's own `species` says whose remains it is.
 @export var bone_item := ""
 ## A person (villager, goblin): lives in a village, its bones can be raised into graves by necromancers.

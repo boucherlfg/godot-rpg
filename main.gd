@@ -82,7 +82,9 @@ const MAX_VILLAGERS := 14 # per village
 # the survivors found a new village after PARTY_TIME seconds. A village sends the next party SCOUT_COOLDOWN later.
 const DEFEND_RADIUS := 1000.0 # members of a village this close to an attack come to its defence
 const SLOW_TICK := 0.4 # seconds between two updates of everything in the group "slow" (growing trees, bushes, plants; burrows, dens)
-const NECRO_CHANCE := 0.35 # chance that a newly founded village has a necromancer
+const NECRO_CHANCE := 0.10 # chance that a newly founded village has a necromancer
+const DRUID_CHANCE := 0.10 # ...and that it has a druid
+const MAX_TREANTS := 30 # druids stop waking trees up at this many
 const SCOUT_POP := 10
 const SCOUT_PARTY := 5
 const SCOUT_SPACING := 160.0 # radius of the ring the scouts spread out on
@@ -94,6 +96,7 @@ const MOVE_IN_MIN := 90.0 # seconds between newcomers (while there is room in th
 const MOVE_IN_MAX := 150.0
 
 const Terrain := preload("res://terrain.gd")
+const TreantScript := preload("res://treant.gd")
 const ShardScript := preload("res://shard.gd")
 const GolemScript := preload("res://golem.gd")
 const TreeScript := preload("res://tree.gd")
@@ -381,13 +384,45 @@ func _cast_growth(p: Vector2) -> void:
 	if best == null:
 		return
 	growth_busy = true
+	grow_with_vfx(best, false, func(): growth_busy = false)
+
+
+## The power of Growth works on `target`: the vfx plays for a second, then it grows (or, with `awaken`, a mature tree wakes
+## up as a treant). `done` is called when the second is up.
+func grow_with_vfx(target: Node2D, awaken := false, done := Callable()) -> void:
 	var vfx := preload("res://growth_vfx.gd").new()
-	vfx.position = best.position
+	vfx.position = target.position
 	add_child(vfx)
 	vfx.finished.connect(func():
-		growth_busy = false
-		if is_instance_valid(best) and best.can_grow():
-			best.grow_now())
+		if is_instance_valid(target):
+			if awaken:
+				awaken_tree(target)
+			elif target.can_grow():
+				target.grow_now()
+		if done.is_valid():
+			done.call())
+
+
+## A mature tree comes alive: it is replaced by a treant that walks around where the tree stood. Returns the treant.
+func awaken_tree(tree: Node2D) -> Node2D:
+	if not tree.is_mature_tree() or get_tree().get_nodes_in_group("treants").size() >= MAX_TREANTS:
+		return null
+	var spot := Node2D.new() # the treant's "home": where the tree stood
+	spot.position = tree.position
+	add_child(spot)
+	var treant := TreantScript.new()
+	treant.home = spot
+	treant.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	treant.scale = Vector2(TREE_SCALE, TREE_SCALE)
+	treant.position = tree.position
+	treant.died.connect(_on_animal_died)
+	treant.tree_exited.connect(func(): if is_instance_valid(spot): spot.queue_free())
+	_unreserve(tree.position)
+	for g in ["trees", "slow"]:
+		tree.remove_from_group(g)
+	tree.queue_free()
+	add_child(treant)
+	return treant
 
 
 func _on_tree_chopped(tree: Node2D) -> void:
@@ -1187,6 +1222,10 @@ func _update_parties(delta: float) -> void:
 				m.change_village(v)
 			if randf() < NECRO_CHANCE: # one of the founders may turn to necromancy
 				party["members"].pick_random().become_necromancer()
+			if randf() < DRUID_CHANCE: # and another to the druid's way
+				var rest: Array = party["members"].filter(func(m): return not m.necromancer)
+				if not rest.is_empty():
+					rest.pick_random().become_druid()
 			parties.erase(id)
 
 

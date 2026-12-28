@@ -1,6 +1,6 @@
 extends Sprite2D
 ## A skeleton that climbs out of a grave. It stands around its grave and attacks anything living (except other
-## skeletons) that comes within GUARD_RANGE of the tomb, chasing it until it dies or gets beyond LEASH from the
+## skeletons) that comes within guard_range of the tomb, chasing it until it dies or gets beyond leash from the
 ## grave, then goes back. It also fights back against whatever hits it. Dies after hit_points hits and drops
 ## what data/props/skeleton.tres says. When there are already too many graves around (see main.gd grave_room)
 ## it leaves the bones alone.
@@ -42,6 +42,10 @@ var bone_scan_left := randf_range(1.0, 4.0)
 var bury_left := 0.0
 var bite_left := 0.0
 var phase := 0.0
+var wander_radius := WANDER_RADIUS # (golems and treants guard a bigger or smaller area)
+var guard_range := GUARD_RANGE
+var leash := LEASH
+var base_y := BASE_Y
 var pather := Pather.new()
 var blocked_t := 0.0
 
@@ -71,7 +75,7 @@ func _alive(n) -> bool: # untyped: n may be an already freed object
 
 ## Called by whoever is about to hit it: it turns on them (if they are within reach of its grave).
 func attacked_by(attacker: Node2D) -> void:
-	if _alive(attacker) and _alive(home) and attacker.position.distance_to(home.position) <= LEASH:
+	if _alive(attacker) and _alive(home) and attacker.position.distance_to(home.position) <= leash:
 		target = attacker
 		state = State.CHASE
 
@@ -93,10 +97,10 @@ func hit() -> bool:
 	return true
 
 
-## The nearest living thing (not a skeleton) within GUARD_RANGE of the grave, or null.
+## The nearest living thing (not a skeleton) within guard_range of the grave, or null.
 func _intruder() -> Node2D:
 	var best: Node2D = null
-	var best_d := GUARD_RANGE * GUARD_RANGE
+	var best_d := guard_range * guard_range
 	for n in get_tree().get_nodes_in_group("living"):
 		if n.is_in_group("skeletons") or (not n.has_method("hit") and not n.has_method("take_hit")):
 			continue
@@ -206,7 +210,7 @@ func _process(delta: float) -> void:
 			pause_left -= delta
 			if pause_left <= 0.0:
 				var a := randf() * TAU
-				dest = home.position + Vector2(cos(a), sin(a)) * sqrt(randf()) * WANDER_RADIUS + Vector2(0, 20)
+				dest = home.position + Vector2(cos(a), sin(a)) * sqrt(randf()) * wander_radius + Vector2(0, 20)
 				state = State.WALK
 		State.WALK:
 			hopping = true
@@ -214,7 +218,7 @@ func _process(delta: float) -> void:
 				state = State.IDLE
 				pause_left = randf_range(1.5, 4.0)
 		State.CHASE:
-			if not _alive(target) or ("dead" in target and target.dead) or target.position.distance_to(home.position) > LEASH:
+			if not _alive(target) or ("dead" in target and target.dead) or target.position.distance_to(home.position) > leash:
 				target = null
 				dest = home.position + Vector2(0, 20)
 				state = State.WALK # walks back to the tomb
@@ -231,10 +235,10 @@ func _process(delta: float) -> void:
 							target = null
 							state = State.IDLE
 	if hopping:
-		offset.y = BASE_Y - absf(sin(phase)) * 3.0
+		offset.y = base_y - absf(sin(phase)) * 3.0
 	elif state == State.BURY: # digging
-		offset.y = BASE_Y + absf(sin(bury_left * 10.0)) * 1.5
+		offset.y = base_y + absf(sin(bury_left * 10.0)) * 1.5
 	elif state == State.CHASE:
-		offset.y = BASE_Y - maxf(0.0, sin(bite_left / BITE_INTERVAL * PI)) * 4.0
+		offset.y = base_y - maxf(0.0, sin(bite_left / BITE_INTERVAL * PI)) * 4.0
 	else:
-		offset.y = BASE_Y
+		offset.y = base_y

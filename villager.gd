@@ -37,6 +37,11 @@ const SCOUT_SIGHT := 450.0 # scouts spot other villages this far away
 const NECRO_SIGHT := 1400.0 # a necromancer spots bones this far away
 const NECRO_ROAM_MIN := 500.0 # and roams the world in hops of this length
 const NECRO_ROAM_MAX := 1200.0
+const DRUID_SIGHT := 900.0 # a druid sees things to grow this far away
+const DRUID_CAST_RANGE := 220.0 # and casts Growth from this close
+const DRUID_COOLDOWN := 10.0 # seconds between two casts...
+const DRUID_COOLDOWN_SPREAD := 2.0 # ...give or take this much
+const TREANT_SPACING := 260.0 # a druid does not wake a tree this close to a treant
 const RAZE_RANGE := 700.0 # after killing a skeleton that attacked the village, nearby kin go and destroy its grave
 const NECRO_HP := 3 # necromancers are not fighters: frail...
 const NECRO_SWING := 1.8 # ...slow...
@@ -85,6 +90,9 @@ var want_item := "" # what a chest trip is for
 var want_n := 1
 var raze: Node2D = null # the grave of a skeleton the village just killed: destroyed next
 var grudge: Node2D = null # a necromancer fights back against the player who hit it
+var druid := false # roams the world casting Growth: grows what is ungrown, else wakes a tree up as a treant
+var druid_cd := 0.0 # seconds until it may cast again
+var druid_casting := false
 var necromancer := false # walks the world turning humanoid bones into graves instead of doing village work
 var last_attacker: Node2D = null # who hit it last (to see what kills them)
 var cleared := false # dead
@@ -144,7 +152,7 @@ func tooltip_title() -> String:
 	elif world.relations.friendly(village):
 		extra += ", friendly to you"
 	if village < 0:
-		return "Necromancer (%s, %s%s)" % [Health.label(hp, max_hp), what, extra]
+		return "%s (%s, %s%s)" % ["Druid" if druid else "Necromancer", Health.label(hp, max_hp), what, extra]
 	return "%s of village %d (%s, %s%s)" % [species.capitalize(), village + 1, Health.label(hp, max_hp), what, extra]
 
 
@@ -189,7 +197,7 @@ func attacked_by(attacker: Node2D) -> void:
 	if attacker.is_in_group("player"):
 		if village >= 0:
 			world.relations.offend(village)
-		if necromancer: # it hits back whatever its village thinks (feebly)
+		if necromancer or druid: # it hits back whatever its village thinks (a necromancer feebly)
 			grudge = attacker
 			if task != Task.FIGHT:
 				_begin_fight(attacker)
@@ -360,13 +368,80 @@ func _necromancer_step() -> void:
 	if best != null:
 		_start(Task.RAISE, best)
 		return
-	for attempt in 10: # somewhere on dry land, on its own island
+	_roam()
+
+
+## Walks to somewhere far off, on dry land, on its own island.
+func _roam() -> void:
+	for attempt in 10:
 		dest = (position + Vector2.from_angle(randf() * TAU) * randf_range(NECRO_ROAM_MIN, NECRO_ROAM_MAX)).clamp(world_rect.position, world_rect.end)
 		if not Terrain.is_water(dest) and Terrain.region_at(dest) == Terrain.region_at(position):
 			break
 	_release()
 	task = Task.WALK
 	target = null
+
+
+## One of the founders of a new village takes the druid's way: it belongs to no village and roams the world casting the
+## power of Growth (see _druid_step).
+func become_druid() -> void:
+	druid = true
+	self_modulate = Color(0.6, 1.0, 0.6)
+	remove_from_group("v%d" % village)
+	village = -1
+	druid_cd = randf_range(DRUID_COOLDOWN - DRUID_COOLDOWN_SPREAD, DRUID_COOLDOWN + DRUID_COOLDOWN_SPREAD)
+
+
+## What a druid works on next: the nearest thing that is not fully grown (a sprout, a young bush, a stump...); only when
+## there is none in sight, the nearest mature tree that has no treant close by (to wake it up). Null if there is nothing.
+func _druid_target() -> Node2D:
+	var region := Terrain.region_at(position)
+	var best: Node2D = null
+	var best_d := DRUID_SIGHT * DRUID_SIGHT
+	for group in ["trees", "bushes", "plants"]:
+		for n in get_tree().get_nodes_in_group(group):
+			var sq := position.distance_squared_to(n.position)
+			if sq < best_d and n.can_grow() and Terrain.region_at(n.position) == region:
+				best_d = sq
+				best = n
+	if best != null:
+		return best
+	if get_tree().get_nodes_in_group("treants").size() >= world.MAX_TREANTS:
+		return null
+	best_d = DRUID_SIGHT * DRUID_SIGHT
+	var treants := get_tree().get_nodes_in_group("treants")
+	for n in get_tree().get_nodes_in_group("trees"):
+		var sq := position.distance_squared_to(n.position)
+		if sq < best_d and n.is_mature_tree() and Terrain.region_at(n.position) == region \
+				and treants.all(func(t): return t.position.distance_to(n.position) > TREANT_SPACING):
+			best_d = sq
+			best = n
+	return best
+
+
+## A druid walks up to the thing it will work on and casts Growth at it when its cooldown allows.
+func _druid_step() -> void:
+	var picked := _druid_target()
+	if picked == null:
+		_roam()
+		return
+	if position.distance_to(picked.position) > DRUID_CAST_RANGE:
+		dest = picked.position + (position - picked.position).normalized() * (DRUID_CAST_RANGE * 0.5)
+		if Terrain.is_water(dest):
+			dest = picked.position
+		_release()
+		task = Task.WALK
+		target = null
+		return
+	if druid_cd > 0.0 or druid_casting:
+		_rest(0.6) # waits for the power to be ready
+		return
+	druid_casting = true
+	var awaken: bool = not picked.can_grow() # nothing left to grow in it: a mature tree wakes up
+	world.grow_with_vfx(picked, awaken, func():
+		druid_casting = false
+		druid_cd = randf_range(DRUID_COOLDOWN - DRUID_COOLDOWN_SPREAD, DRUID_COOLDOWN + DRUID_COOLDOWN_SPREAD))
+	_rest(1.2) # it stands still while the second goes by
 
 
 func change_village(v: int) -> void:
@@ -395,6 +470,9 @@ func _decide() -> void:
 		return
 	if necromancer:
 		_necromancer_step()
+		return
+	if druid:
+		_druid_step()
 		return
 	if _claim_site():
 		return
@@ -815,6 +893,7 @@ func _step_to(p: Vector2, speed: float, delta: float) -> bool:
 
 func _process(delta: float) -> void:
 	avoid_left = maxf(0.0, avoid_left - delta)
+	druid_cd = maxf(0.0, druid_cd - delta)
 	if task != Task.EAT:
 		hunger_left -= delta
 	if hp < max_hp:

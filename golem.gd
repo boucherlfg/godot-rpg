@@ -23,7 +23,7 @@ func tooltip_title() -> String:
 ## Anything living that is not a skeleton or a golem.
 func _intruder() -> Node2D:
 	var best: Node2D = null
-	var best_d := GUARD_RANGE * GUARD_RANGE
+	var best_d := guard_range * guard_range
 	for n in get_tree().get_nodes_in_group("living"):
 		if n.is_in_group("skeletons") or n.is_in_group("golems") or (not n.has_method("hit") and not n.has_method("take_hit")):
 			continue

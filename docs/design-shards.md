@@ -43,6 +43,14 @@ anything that grows: a sprout, young tree, stump, young bush, young wild plant o
 second after the cast, with a vfx (`growth_vfx.gd`), and only one cast can be under way at a time. Range: anywhere visible.
 Targets implement `can_grow()` and `grow_now()`. Tests: `tests/test_growth_power.gd`.
 
+## Druids and treants
+10% of the new villages (founded by a scout party) have a druid among their founders (and 10% a necromancer). A druid is a
+loner, like a necromancer. It roams, and casts the power of Growth with a 10 +- 2 s cooldown (one second per cast, with the
+vfx): it always grows what is ungrown first (sprouts, young trees, stumps, young bushes and plants, crops) and only when
+nothing is left in sight does it use the power on a mature tree, which wakes up as a **treant** (`treant.gd`, the skeleton
+brain): it walks around where the tree stood and goes for whoever is chopping trees near it (the player, villagers and
+goblins). A treant drops what a tree drops; at most 30 treants. Tests: `tests/test_druid.gd`.
+
 ## Shortcuts and the cheat
 The powers that are activated have a key once unlocked: **E** explore mode (Sight) and **G** arms Growth (again, or Esc: put
 it away). The keys are drawn in the corner of the buttons. Time is always active (its buttons are just there, no key).
