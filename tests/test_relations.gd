@@ -106,3 +106,18 @@ func run() -> void:
 	main.mark_hostile(v.village, den2.wolves.back())
 	check(rel.creatures["wolf"][v.village] < before_wolf, "an attack by a wolf is filed under wolves")
 	check(rel.creatures.get("skeleton", {}).get(v.village, 0.0) == 0.0, "and not under skeletons")
+
+	# A village that is attacked by another village turns on all of its members for a while.
+	rel.creatures.clear()
+	var b = goblins[0]
+	var other_goblin = goblins[1]
+	main.defend_village(v.village, b, v.position)
+	check(rel.hostile(v.village, "village:%d" % b.village), "an attack by another village makes the village hostile to it")
+	check(not rel.hostile(g.village, "village:%d" % v.village), "only the attacked village")
+	player.position = Vector2(-5000, -5000)
+	b.position = v.position + Vector2(60, 0)
+	other_goblin.position = v.position + Vector2(80, 0)
+	v.party = -1
+	check(v._find_enemy() in [b, other_goblin], "and it attacks the members of that village in sight, not only the attacker")
+	rel._process(200.0)
+	check(not rel.hostile(v.village, "village:%d" % b.village), "it calms down by itself")

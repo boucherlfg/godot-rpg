@@ -80,6 +80,7 @@ const BUSH_SCALE := 2.0 # 32x24 art, same pixel size as the trees
 const MAX_VILLAGERS := 14 # per village
 # A village with SCOUT_POP people sends SCOUT_PARTY of them to scout the map. Scouts attack the villages they find;
 # the survivors found a new village after PARTY_TIME seconds. A village sends the next party SCOUT_COOLDOWN later.
+const DEFEND_RADIUS := 1000.0 # members of a village this close to an attack come to its defence
 const NECRO_CHANCE := 0.35 # chance that a newly founded village has a necromancer
 const SCOUT_POP := 10
 const SCOUT_PARTY := 5
@@ -1115,8 +1116,10 @@ func mark_hostile(village: int, creature: Node2D) -> void:
 
 ## A building or member of `village` was attacked: its people nearby fight the attacker.
 func defend_village(village: int, attacker: Node2D, at: Vector2) -> void:
+	if attacker.is_in_group("folk") and attacker.village >= 0: # another village attacked: it is hostile to that village for a while
+		relations.offend(village, "village:%d" % attacker.village)
 	for m in get_tree().get_nodes_in_group("v%d" % village):
-		if m != attacker and m.task != m.Task.FIGHT and m.position.distance_squared_to(at) < 400.0 * 400.0:
+		if m != attacker and m.task != m.Task.FIGHT and m.position.distance_squared_to(at) < DEFEND_RADIUS * DEFEND_RADIUS:
 			m._begin_fight(attacker)
 
 

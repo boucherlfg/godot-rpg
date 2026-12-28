@@ -597,9 +597,12 @@ func _plan_build() -> bool:
 	for h in homes:
 		if h.is_built():
 			built += 1
+	var no_farm := false
 	if built >= 1 and farms.size() < homes.size():
-		return _build_or_gather("farm", Farm.COST)
-	if homes.size() < data.max_homes and homes.size() <= farms.size():
+		if _build_or_gather("farm", Farm.COST):
+			return true
+		no_farm = true # (no room for a field of grass near the village: it must not stop it from building homes)
+	if homes.size() < data.max_homes and (homes.size() <= farms.size() or no_farm):
 		return _build_or_gather("home", data.home_cost)
 	return false
 
@@ -611,7 +614,7 @@ func _build_or_gather(kind: String, cost: Dictionary) -> bool:
 		if near == Vector2.INF:
 			near = position
 		var farm := kind == "farm" # crops need grass under the whole field
-		var p: Vector2 = world.find_build_spot(near, 70.0, 300.0, {"farm": 112.0, "chest": 70.0}.get(kind, 96.0),
+		var p: Vector2 = world.find_build_spot(near, 70.0, 700.0 if farm else 300.0, {"farm": 112.0, "chest": 70.0}.get(kind, 96.0),
 				"grows" if farm else "other", Vector2(58, 56) if farm else Vector2(36, 36))
 		if p == Vector2.INF:
 			return false
@@ -687,10 +690,13 @@ func _find_enemy() -> Node2D:
 		if best != null:
 			return best
 	best_d = SIGHT * SIGHT
-	var hated: Array = [] # creatures that attacked it (and what they come from): all in sight are targets until it calms down
+	var hated: Array = [] # creatures and villages that attacked it (and what they come from): all in sight are targets until it calms down
 	for sp in world.relations.creatures:
 		if world.relations.hostile(village, sp):
-			hated.append_array(Data.prop(sp).hunt_groups)
+			if sp.begins_with("village:"):
+				hated.append("v" + sp.substr(8)) # the members of the village that attacked
+			else:
+				hated.append_array(Data.prop(sp).hunt_groups)
 	for g in hated:
 		for n in get_tree().get_nodes_in_group(g):
 			var sq := position.distance_squared_to(n.position)
