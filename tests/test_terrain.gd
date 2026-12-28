@@ -29,11 +29,13 @@ func _kind_names(nodes: Array) -> Dictionary:
 
 
 func run() -> void:
-	# The world is 400 x 400 tiles, but with the same number of things as the 200 x 200 one had (so it is less dense).
+	# The world is 400 x 400 tiles, with twice the props that the 200 x 200 one had.
 	check(Terrain.n == 400 and main.WORLD_TILES == 400 and main.WORLD_SIZE == Vector2(25600, 25600), "the world is 400 x 400 tiles")
-	check(get_nodes_in_group("trees").size() <= main.MAX_TREES and get_nodes_in_group("trees").size() > 2000, "about 2250 trees")
-	check(get_nodes_in_group("boulders").size() > 350 and get_nodes_in_group("boulders").size() <= main.MAX_BOULDERS, "about 450 boulders")
-	check(get_nodes_in_group("dens").size() > 25 and get_nodes_in_group("dens").size() <= 40, "about 40 dens")
+	check(get_nodes_in_group("trees").size() <= main.MAX_TREES and get_nodes_in_group("trees").size() > 4000, "about 4500 trees")
+	check(get_nodes_in_group("boulders").size() > 700 and get_nodes_in_group("boulders").size() <= main.MAX_BOULDERS, "about 900 boulders")
+	check(get_nodes_in_group("bushes").size() > 1000 and get_nodes_in_group("plants").size() > 500, "about 1200 bushes and 600 wild plants")
+	check(get_nodes_in_group("dens").size() > 50 and get_nodes_in_group("dens").size() <= 80, "about 80 dens")
+	check(get_nodes_in_group("burrows").size() > 150 and get_nodes_in_group("burrows").size() <= 200, "about 200 burrows")
 
 	# The ground is drawn in blocks, so that only the visible ones cost anything (thousands of draw commands in one item
 	# made the browser version slow).
@@ -82,13 +84,14 @@ func run() -> void:
 
 	# Placement rules for what the world generated.
 	var grown := get_nodes_in_group("trees") + get_nodes_in_group("plants") + get_nodes_in_group("bushes")
-	check(grown.size() > 0 and _kind_names(grown).keys() == ["grass"], "everything that grows is on grass: %s" % _kind_names(grown))
+	var grown_on := _kind_names(grown)
+	check(grown_on.keys().all(func(k): return k == "grass" or k == "dirt") and grown_on.has("dirt") and grown_on.has("grass"), "everything that grows is on grass or dirt: %s" % grown_on)
 	var burrows := _kind_names(get_nodes_in_group("burrows"))
 	check(burrows.keys().all(func(k): return k == "grass" or k == "dirt") and not burrows.is_empty(), "burrows are on grass or dirt: %s" % burrows)
 	var dens := _kind_names(get_nodes_in_group("dens"))
 	check(dens.keys().all(func(k): return k == "dirt" or k == "gravel") and not dens.is_empty(), "dens are on dirt or gravel: %s" % dens)
 	var rocks := _kind_names(get_nodes_in_group("boulders"))
-	check(rocks.keys() == ["gravel"], "rocks are only on gravel: %s" % rocks)
+	check(rocks.keys().all(func(k): return k == "gravel" or k == "dirt") and rocks.has("gravel") and rocks.has("dirt"), "rocks are on gravel or dirt: %s" % rocks)
 	for group in ["folk", "shards", "golems", "houses", "tents", "chests", "farms"]:
 		for n in get_nodes_in_group(group):
 			check(not Terrain.is_water(n.position), "%s is not in the water" % group)
@@ -99,29 +102,30 @@ func run() -> void:
 		main._spawn_sprout()
 	var new_trees := get_nodes_in_group("trees").size() - trees_before
 	check(new_trees > 0, "new sprouts appear")
-	var off_grass := get_nodes_in_group("trees").filter(func(t): return Terrain.kind_at(t.position) != Terrain.GRASS)
-	check(off_grass.is_empty(), "new sprouts are on grass")
+	var off_soil := get_nodes_in_group("trees").filter(func(t): return Terrain.kind_at(t.position) != Terrain.GRASS and Terrain.kind_at(t.position) != Terrain.DIRT)
+	check(off_soil.is_empty(), "new sprouts are on grass or dirt")
 	var boulders_before := get_nodes_in_group("boulders").size()
 	for i in 60:
 		main._spawn_boulder()
-	var bad_rocks := get_nodes_in_group("boulders").filter(func(b): return Terrain.kind_at(b.position) != Terrain.GRAVEL)
-	check(get_nodes_in_group("boulders").size() > boulders_before and bad_rocks.is_empty(), "new boulders appear on gravel only")
+	var bad_rocks := get_nodes_in_group("boulders").filter(func(b): return Terrain.kind_at(b.position) != Terrain.GRAVEL and Terrain.kind_at(b.position) != Terrain.DIRT)
+	check(get_nodes_in_group("boulders").size() > boulders_before and bad_rocks.is_empty(), "new boulders appear on gravel or dirt only")
 	for i in 100:
 		main._spawn_bush()
 		main._spawn_wild_plant()
 	var bad := get_nodes_in_group("bushes") + get_nodes_in_group("plants")
-	check(bad.filter(func(b): return Terrain.kind_at(b.position) != Terrain.GRASS).is_empty(), "new bushes and plants are on grass")
+	check(bad.filter(func(b): return Terrain.kind_at(b.position) != Terrain.GRASS and Terrain.kind_at(b.position) != Terrain.DIRT).is_empty(), "new bushes and plants are on grass or dirt")
 
 	# The player's own planting follows the rules too.
 	var grass := _find(Terrain.GRASS, 400)
 	var dirt := _find(Terrain.DIRT, 10)
 	var sand := _find(Terrain.SAND, 10)
+	var gravel := _find(Terrain.GRAVEL, 10)
 	var water := _find(Terrain.WATER, 10)
 	main.occupied.clear()
-	check(main.can_plant_at(grass, "acorn"), "an acorn can be planted on grass")
-	check(not main.can_plant_at(dirt, "acorn") and not main.can_plant_at(sand, "acorn") and not main.can_plant_at(water, "acorn"), "but not on dirt, sand or water")
-	check(not main.can_plant_at(dirt, "berry"), "berries are plants: grass only")
-	check(main.can_plant_at(dirt, "chest") and main.can_plant_at(sand, "chest"), "a chest can go on dirt or sand")
+	check(main.can_plant_at(grass, "acorn") and main.can_plant_at(dirt, "acorn"), "an acorn can be planted on grass or dirt")
+	check(not main.can_plant_at(gravel, "acorn") and not main.can_plant_at(sand, "acorn") and not main.can_plant_at(water, "acorn"), "but not on gravel, sand or water")
+	check(main.can_plant_at(dirt, "berry") and not main.can_plant_at(gravel, "berry"), "berries are plants too: grass or dirt only")
+	check(main.can_plant_at(gravel, "chest") and main.can_plant_at(sand, "chest"), "a chest can go on gravel or sand")
 	check(not main.can_plant_at(water, "chest"), "but not on water")
 
 	# Farms need grass, other buildings anything but water.

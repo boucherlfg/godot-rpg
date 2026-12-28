@@ -35,8 +35,8 @@ failing test blocks the deploy).
 - Procedural placement rule: dens, shards and villages (starting ones and those founded by scouts) stay at least
   `SPAWN_SAFE_DIST` (main.gd) from the player's spawn point. Keep it when adding new generated things of that kind.
 - Terrain (`terrain.gd`, drawn by `terrain_view.gd`): grass, dirt, gravel, sand, water, from multi-octave Perlin noise shaped as an
-  island group. Placement rules live in `Terrain.RULES` (things that grow: grass; burrows: grass/dirt; dens: dirt/gravel;
-  boulders: gravel; everything else: anything but water). New generated things must check `Terrain.allows(rule, p)`, and
+  island group. Placement rules live in `Terrain.RULES` (things that grow: grass/dirt; burrows: grass/dirt; dens: dirt/gravel;
+  boulders: gravel/dirt; everything else: anything but water). New generated things must check `Terrain.allows(rule, p)`, and
   anything that moves must go through `Terrain.step(from, to)` (nothing walks on water). Targets on another island are out
   of reach (`Terrain.region_at`).
 - UI is built in code under a CanvasLayer in `main.gd`; the HUD pieces live in `hud_group`.

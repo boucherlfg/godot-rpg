@@ -13,10 +13,10 @@ const TEXTURES := [
 ]
 ## Which terrain each kind of thing may be placed on.
 const RULES := {
-	"grows": [GRASS], # trees, bushes, wild plants, crops
+	"grows": [GRASS, DIRT], # trees, bushes, wild plants, crops
 	"burrow": [GRASS, DIRT],
 	"den": [DIRT, GRAVEL],
-	"rock": [GRAVEL], # boulders
+	"rock": [GRAVEL, DIRT], # boulders
 	"other": [GRASS, DIRT, GRAVEL, SAND], # everything else: anything but water
 }
 const NOISE_FREQUENCY := 0.02 # per tile: the bigger, the smaller the shapes of the land
