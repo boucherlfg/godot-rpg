@@ -29,6 +29,12 @@ func _kind_names(nodes: Array) -> Dictionary:
 
 
 func run() -> void:
+	# The world is 400 x 400 tiles, but with the same number of things as the 200 x 200 one had (so it is less dense).
+	check(Terrain.n == 400 and main.WORLD_TILES == 400 and main.WORLD_SIZE == Vector2(25600, 25600), "the world is 400 x 400 tiles")
+	check(get_nodes_in_group("trees").size() <= main.MAX_TREES and get_nodes_in_group("trees").size() > 2000, "about 2250 trees")
+	check(get_nodes_in_group("boulders").size() > 350 and get_nodes_in_group("boulders").size() <= main.MAX_BOULDERS, "about 450 boulders")
+	check(get_nodes_in_group("dens").size() > 25 and get_nodes_in_group("dens").size() <= 40, "about 40 dens")
+
 	# All five kinds exist, in sensible proportions.
 	var counts := [0, 0, 0, 0, 0]
 	for t in Terrain.tiles:
@@ -39,7 +45,7 @@ func run() -> void:
 	check(counts[Terrain.GRASS] > counts[Terrain.DIRT] and counts[Terrain.GRASS] > counts[Terrain.GRAVEL] and counts[Terrain.GRASS] > counts[Terrain.SAND], "grass is the most common ground on land")
 	check(counts[Terrain.WATER] / total > 0.3 and counts[Terrain.WATER] / total < 0.6, "a big share of the world is sea")
 	check(counts[Terrain.GRAVEL] > 0 and counts[Terrain.DIRT] > counts[Terrain.GRAVEL], "gravel peaks sit inside the dirt")
-	check(Terrain.wet_tiles_near(main.player.spawn_point, Terrain.START_LAND_RADIUS) == 0, "the spawn point is surrounded by dry land")
+	check(Terrain.wet_tiles_near(main.player.spawn_point, Terrain.START_LAND_RADIUS) == 0, "there is no water within 1500 px of the spawn point")
 	check(not Terrain.is_water(main.player.spawn_point), "and stands on land")
 	check(Terrain.kind_at(main.player.spawn_point) == Terrain.GRASS, "on grass")
 	# The edge of the world is sea (an island group), like the coast of a map.
@@ -107,27 +113,93 @@ func run() -> void:
 				shore = p
 				break
 	check(shore != Vector2.INF, "there is a shore")
-	var into := shore + Vector2(Terrain.tile_px * 3, 0)
+	var into := shore + Vector2(Terrain.tile_px, 0)
 	check(Terrain.step(shore, into) != into and not Terrain.is_water(Terrain.step(shore, into)), "step refuses to enter water")
-	main.player.dead = false
-	main.player.position = shore
-	main.player._set_target(shore + Vector2(Terrain.tile_px * 5, 0))
-	for i in 60:
-		main.player._process(0.05)
-	check(not Terrain.is_water(main.player.position), "the player stops at the shore")
-	var v = get_nodes_in_group("villagers")[0]
-	v.position = shore
-	for i in 120:
-		v._step_to(shore + Vector2(Terrain.tile_px * 5, 0), 85.0, 0.05)
-	check(not Terrain.is_water(v.position), "a villager can't walk into the lake")
-	check(v.avoid_left > 0.0 or v.task == v.Task.IDLE, "and gives up on a target it can't reach")
-	var den: Node2D = get_nodes_in_group("dens")[0]
-	main._spawn_wolf(den)
-	var wolf: Node2D = den.wolves.back()
-	wolf.position = shore
-	for i in 120:
-		wolf._step_to(shore + Vector2(Terrain.tile_px * 5, 0), 100.0, 0.05)
-	check(not Terrain.is_water(wolf.position), "nor can a wolf")
+
+	# A* finds the way around the water: two spots of one island with water between them.
+	var a_pos := Vector2.INF
+	var b_pos := Vector2.INF
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var home_region: int = Terrain.region_at(main.player.spawn_point)
+	for attempt in 4000:
+		var p: Vector2 = Terrain.random_point("other", rng)
+		var q: Vector2 = Terrain.random_point("other", rng)
+		var d := p.distance_to(q)
+		if d > 400.0 and d < 1800.0 and Terrain.region_at(p) == home_region and Terrain.region_at(q) == home_region and not Terrain.line_clear(p, q):
+			a_pos = p
+			b_pos = q
+			break
+	check(a_pos != Vector2.INF, "found two spots on one island with water in between")
+	if a_pos != Vector2.INF:
+		var path := Terrain.find_path(a_pos, b_pos)
+		check(not path.is_empty() and path[path.size() - 1] == b_pos, "A* finds a path around the water")
+		var wet := 0
+		var prev := a_pos
+		var length := 0.0
+		for pt in path:
+			length += prev.distance_to(pt)
+			if Terrain.is_water(pt):
+				wet += 1
+			prev = pt
+		check(wet == 0, "no waypoint of it is in the water")
+		check(length >= a_pos.distance_to(b_pos), "and it is no shorter than the straight line")
+		# The player walks it.
+		main.player.dead = false
+		main.player.position = a_pos
+		main.player._set_target(b_pos)
+		var wet_steps := 0
+		for i in 1200:
+			main.player._process(0.05)
+			if Terrain.is_water(main.player.position):
+				wet_steps += 1
+			if main.player.position.distance_to(b_pos) < 6.0:
+				break
+		check(wet_steps == 0 and main.player.position.distance_to(b_pos) < 6.0, "the player walks round the water to the other side")
+		# So does a villager.
+		var v = get_nodes_in_group("villagers")[0]
+		v.position = a_pos
+		var v_wet := 0
+		var arrived := false
+		for i in 2400:
+			if v._step_to(b_pos, 85.0, 0.05):
+				arrived = true
+				break
+			if Terrain.is_water(v.position):
+				v_wet += 1
+		check(arrived and v_wet == 0, "a villager walks round the water too")
+		# And a wolf.
+		var den: Node2D = get_nodes_in_group("dens")[0]
+		main._spawn_wolf(den)
+		var wolf: Node2D = den.wolves.back()
+		wolf.position = a_pos
+		var w_wet := 0
+		var w_arrived := false
+		for i in 2400:
+			if wolf._step_to(b_pos, 100.0, 0.05):
+				w_arrived = true
+				break
+			if Terrain.is_water(wolf.position):
+				w_wet += 1
+		check(w_arrived and w_wet == 0, "and a wolf")
+
+	# Another island: no path, nobody walks into the sea trying.
+	var island_b := Vector2.INF
+	for attempt in 4000:
+		var p: Vector2 = Terrain.random_point("other", rng)
+		if Terrain.region_at(p) != home_region and Terrain.region_at(p) >= 0:
+			island_b = p
+			break
+	var v2 = get_nodes_in_group("villagers")[0]
+	if island_b != Vector2.INF and shore != Vector2.INF and Terrain.region_at(shore) == Terrain.region_at(main.player.spawn_point):
+		check(Terrain.find_path(shore, island_b).is_empty(), "there is no path to another island")
+		v2.position = shore
+		var sea_wet := 0
+		for i in 400:
+			v2._step_to(island_b, 85.0, 0.05)
+			if Terrain.is_water(v2.position):
+				sea_wet += 1
+		check(sea_wet == 0, "a villager does not walk into the sea trying to reach it")
 
 	# Targets across the water are out of reach (another island).
 	var regions := {}
@@ -137,11 +209,11 @@ func run() -> void:
 			regions[r] = _tile_pos(i)
 	check(regions.size() >= 2, "the land has more than one island")
 	if regions.size() >= 2:
-		var other_pos: Vector2 = regions.values().filter(func(p): return Terrain.region_at(p) != Terrain.region_at(v.position))[0]
+		var other_pos: Vector2 = regions.values().filter(func(p): return Terrain.region_at(p) != Terrain.region_at(v2.position))[0]
 		var near := Node2D.new()
 		main.add_child(near)
-		near.position = v.position
+		near.position = v2.position
 		var far := Node2D.new()
 		main.add_child(far)
 		far.position = other_pos
-		check(v._open(near, v.Task.PICKUP) and not v._open(far, v.Task.PICKUP), "a villager only works on targets on its own island")
+		check(v2._open(near, v2.Task.PICKUP) and not v2._open(far, v2.Task.PICKUP), "a villager only works on targets on its own island")

@@ -1,9 +1,9 @@
 extends Node2D
-## A large grass world (200 x 200 tiles) full of trees, with a camera that follows the player.
+## A large world (400 x 400 tiles) full of trees, with a camera that follows the player.
 
 const ChestPanel := preload("res://chest_panel.gd")
 const TILE_PX := 64 # one grass tile (16px art at 4x)
-const WORLD_TILES := 200
+const WORLD_TILES := 400
 const WORLD_SIZE := Vector2(WORLD_TILES * TILE_PX, WORLD_TILES * TILE_PX)
 
 const TREE_SCALE := 2.0
@@ -71,7 +71,7 @@ const GOLEM_SCALE := 3.5
 const SHARD_SCALE := 3.0
 const SHARD_POWERS := ["time", "sight"] # one shard each (see POWER_TEXT)
 const SHARD_DIST_MIN := 1800.0 # from the shrine
-const SHARD_DIST_MAX := 5000.0
+const SHARD_DIST_MAX := 9000.0
 const SHARD_SPACING := 1500.0 # from each other and from the starting villages
 const GOLEMS_PER_SHARD := 3
 const SHARD_CLEAR := 170.0 # nothing grows this close to a shard
@@ -151,7 +151,7 @@ var marker_time := 0.0
 
 func _ready() -> void:
 	y_sort_enabled = true # trees and player overlap correctly by depth
-	Terrain.generate(WORLD_TILES, TILE_PX, WORLD_SIZE / 2.0 + SHRINE_OFFSET) # the ground: grass, dirt, gravel, sand, water
+	Terrain.generate(WORLD_TILES, TILE_PX, WORLD_SIZE / 2.0 + SHRINE_OFFSET + preload("res://shrine.gd").RESPAWN_OFFSET) # the ground: grass, dirt, gravel, sand, water
 	add_child(preload("res://terrain_view.gd").new())
 	inventory = preload("res://inventory.gd").new()
 	add_child(inventory)
@@ -460,8 +460,10 @@ func _scatter(rng: RandomNumberGenerator, count: int, spacing: float, spawn: Vec
 	var attempts := 0
 	while spots.size() < count and attempts < count * 30:
 		attempts += 1
-		var p := Vector2(rng.randf_range(40, WORLD_SIZE.x - 40), rng.randf_range(90, WORLD_SIZE.y - 20))
-		if p.distance_to(spawn) < min_spawn_dist or not Terrain.allows(rule, p) or not _is_free(p, spacing):
+		var p := Terrain.random_point(rule, rng) # (a random spot on terrain the rule allows)
+		if p == Vector2.INF:
+			break
+		if p.x < 40 or p.y < 90 or p.x > WORLD_SIZE.x - 40 or p.y > WORLD_SIZE.y - 20 or p.distance_to(spawn) < min_spawn_dist or not Terrain.allows(rule, p) or not _is_free(p, spacing):
 			continue
 		_reserve(p)
 		spots.append(p)
@@ -533,7 +535,7 @@ func _spawn_wild_plant() -> void:
 	if get_tree().get_nodes_in_group("plants").size() >= MAX_WILD:
 		return
 	for attempt in 40:
-		var p := _random_world_point()
+		var p := Terrain.random_point("grows")
 		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not Terrain.allows("grows", p) or not _is_free(p, WILD_SPACING):
 			continue
 		_reserve(p)
@@ -546,7 +548,7 @@ func _spawn_boulder() -> void:
 	if get_tree().get_nodes_in_group("boulders").size() >= MAX_BOULDERS:
 		return
 	for attempt in 150: # (boulders only come up on gravel, which is a small part of the world)
-		var p := _random_world_point()
+		var p := Terrain.random_point("rock")
 		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not Terrain.allows("rock", p) or not _is_free(p, BOULDER_SPACING):
 			continue
 		_reserve(p)
@@ -776,7 +778,7 @@ func _spawn_bush() -> void:
 	if get_tree().get_nodes_in_group("bushes").size() >= MAX_BUSHES:
 		return
 	for attempt in 40:
-		var p := _random_world_point()
+		var p := Terrain.random_point("grows")
 		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not Terrain.allows("grows", p) or not _is_free(p, BUSH_SPACING):
 			continue
 		_reserve(p)
@@ -790,7 +792,7 @@ func _spawn_sprout() -> void:
 	if get_tree().get_nodes_in_group("trees").size() >= MAX_TREES:
 		return
 	for attempt in 40:
-		var p := _random_world_point()
+		var p := Terrain.random_point("grows")
 		if p.distance_to(player.position) < SPROUT_PLAYER_CLEAR or not Terrain.allows("grows", p) or not _is_free(p, TREE_SPACING):
 			continue
 		_reserve(p)

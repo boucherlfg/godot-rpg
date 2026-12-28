@@ -11,6 +11,7 @@ signal disassemble_chest(chest: Node2D) # the player reached one of their own ch
 signal spawned # the player appeared (first spawn or respawn)
 
 const Terrain := preload("res://terrain.gd")
+const Pather := preload("res://pather.gd")
 const SPEED := 220.0
 const FRAME_H := 28
 const SPRITE_SCALE := 2.0
@@ -47,6 +48,7 @@ var dead := false # waiting on the death menu
 var world_rect := Rect2(-1e9, -1e9, 2e9, 2e9) # set by main; keeps the player inside the world
 var holding := false # left button held in the world: keep walking toward the cursor
 var target := Vector2.ZERO
+var pather := Pather.new()
 var moving := false
 var phase := 0.0
 
@@ -415,16 +417,18 @@ func _process(delta: float) -> void:
 		_cancel_attack()
 
 	if moving:
-		var to := target - position
+		var aim := pather.waypoint(position, target, delta) # (straight at it, or around the water)
+		var to := aim - position
 		var step := SPEED * delta
 		var before := position
 		if to.length() <= step:
-			position = Terrain.step(before, target)
-			moving = false
+			position = Terrain.step(before, aim)
+			if aim == target:
+				moving = false
 		else:
 			position = Terrain.step(before, before + to.normalized() * step) # (can't walk into water)
-			if position.distance_squared_to(before) < 0.0001:
-				moving = false # blocked by a lake: stops at the shore
+		if position.distance_squared_to(before) < 0.0001:
+			moving = false # blocked (no way round the water): stops
 	position = position.clamp(world_rect.position, world_rect.end)
 	_pick_up_drops(delta)
 

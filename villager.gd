@@ -20,6 +20,7 @@ enum Task { IDLE, WALK, EAT, CHOP, MINE, HUNT, FORAGE, PICKUP, BUILD, PLANT, FLE
 
 const Health := preload("res://health.gd")
 const Terrain := preload("res://terrain.gd")
+const Pather := preload("res://pather.gd")
 const Data := preload("res://data/data.gd")
 const Farm := preload("res://farm.gd")
 const Chest := preload("res://chest.gd")
@@ -101,6 +102,7 @@ var flee_left := 0.0
 var phase := 0.0
 var lean := 0.0
 var scan_left := randf_range(0.0, 0.4)
+var pather := Pather.new()
 var stuck_t := 0.0 # seconds it has been blocked on its way somewhere
 var avoid: Node2D = null # a target it could not reach: left alone for AVOID_TIME seconds
 var avoid_left := 0.0
@@ -783,10 +785,11 @@ func _target_ok() -> bool:
 
 
 func _step_to(p: Vector2, speed: float, delta: float) -> bool:
-	var to := p - position
+	var aim := pather.waypoint(position, p, delta) # (straight at it, or around the water)
+	var to := aim - position
 	if to.length() <= speed * delta:
-		position = p
-		return true
+		position = Terrain.step(position, aim)
+		return aim == p
 	var before := position
 	position = Terrain.step(before, before + to.normalized() * speed * delta) # (it can't walk into water)
 	position = position.clamp(world_rect.position, world_rect.end)

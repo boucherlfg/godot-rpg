@@ -13,6 +13,7 @@ const SHEET: Texture2D = preload("res://assets/rabbit.png")
 const Health := preload("res://health.gd")
 const Data := preload("res://data/data.gd")
 const Terrain := preload("res://terrain.gd")
+const Pather := preload("res://pather.gd")
 const DATA: Resource = preload("res://data/props/rabbit.tres")
 const WANDER_RADIUS := 140.0
 const WALK_SPEED := 55.0
@@ -48,6 +49,7 @@ var search_left := 0.0
 var eat_left := 0.0
 var attack_left := 0.0
 var phase := 0.0
+var pather := Pather.new()
 var blocked_t := 0.0
 
 
@@ -147,12 +149,13 @@ func _give_up() -> void: # (the target is left alone: the code that was walking 
 
 
 func _step_to(p: Vector2, speed: float, delta: float) -> bool:
-	var to := p - position
+	var aim := pather.waypoint(position, p, delta) # (straight at it, or around the water)
+	var to := aim - position
 	if to.x != 0.0:
 		flip_h = to.x < 0.0
 	if to.length() <= speed * delta:
-		position = Terrain.step(position, p)
-		return true
+		position = Terrain.step(position, aim)
+		return aim == p
 	var before := position
 	position = Terrain.step(before, before + to.normalized() * speed * delta) # (it can't enter water)
 	if position.distance_squared_to(before) < 0.0001: # blocked by a lake: gives up on where it was going
