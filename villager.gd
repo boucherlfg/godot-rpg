@@ -453,11 +453,10 @@ func _pickup_floor() -> bool:
 	var best: Node2D = null
 	var best_d := PICKUP_RANGE * PICKUP_RANGE
 	for d in get_tree().get_nodes_in_group("drops"):
-		if d.armed and not Data.is_remains(d.item): # bones are for necromancers, wolves and skeletons
-			var sq := position.distance_squared_to(d.position)
-			if sq < best_d and _open(d, Task.PICKUP):
-				best_d = sq
-				best = d
+		var sq := position.distance_squared_to(d.position) # (distance first: most drops are far away)
+		if sq < best_d and d.armed and not Data.is_remains(d.item) and _open(d, Task.PICKUP): # bones are for necromancers, wolves and skeletons
+			best_d = sq
+			best = d
 	if best == null:
 		return false
 	_start(Task.PICKUP, best)
