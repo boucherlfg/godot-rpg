@@ -5,7 +5,7 @@ func run() -> void:
 	var shards := get_nodes_in_group("shards")
 	check(shards.size() == main.SHARD_POWERS.size(), "one shard per power is placed")
 	var powers: Array = shards.map(func(s): return s.power)
-	check(powers.has("time") and powers.has("sight") and powers.has("growth"), "there is a shard of time, of sight and of growth")
+	check(powers.has("time") and powers.has("sight") and powers.has("growth") and powers.has("life"), "there is a shard of time, of sight, of growth and of life")
 	for s in shards:
 		check(s.position.distance_to(main.player.spawn_point) > main.SHARD_DIST_MIN - 300.0, "the %s shard is far from the shrine" % s.power)
 		var guards := get_nodes_in_group("golems").filter(func(g): return g.home == s)
@@ -79,6 +79,8 @@ func run() -> void:
 			check(main.explore_btn.visible, "the shard of sight unlocks explore mode")
 		"growth":
 			check(main.growth_btn.visible, "the shard of growth unlocks the Growth button")
+		"life":
+			check(main.life_btn.visible, "the shard of life unlocks the Life button")
 	var left := get_nodes_in_group("golems").filter(func(g): return not g.cleared and g.home == shard)
 	for g in left:
 		g._process(0.1)
@@ -89,4 +91,4 @@ func run() -> void:
 		main.player.position = other.position + Vector2(0, 20)
 		main.player.shard_target = other
 		main.player._process(0.01)
-	check(main.speed_panel.visible and main.explore_btn.visible and main.growth_btn.visible, "with every shard everything is unlocked")
+	check(main.speed_panel.visible and main.explore_btn.visible and main.growth_btn.visible and main.life_btn.visible, "with every shard everything is unlocked")

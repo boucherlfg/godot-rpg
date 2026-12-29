@@ -10,8 +10,9 @@ const TEXTURES := {
 	"time": preload("res://assets/shard_time.png"),
 	"sight": preload("res://assets/shard_sight.png"),
 	"growth": preload("res://assets/shard_growth.png"),
+	"life": preload("res://assets/shard_life.png"),
 }
-const NAMES := {"time": "Shard of Time", "sight": "Shard of Sight", "growth": "Shard of Growth"}
+const NAMES := {"time": "Shard of Time", "sight": "Shard of Sight", "growth": "Shard of Growth", "life": "Shard of Life"}
 
 var power := "time"
 var cleared := false # taken

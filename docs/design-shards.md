@@ -23,7 +23,7 @@ like a god sim (survival sandbox at the start, god sim at the end).
 | 2 | Sight: explore mode (magnifier) | Already exists, becomes a reward |
 | 3 | Growth: mature a tree, crop or bush (built, see below) | Builds on the growth stages |
 | 4 | Bless: heal or calm a villager/goblin, raise their relation | Builds on feeding and relations |
-| 5 | Summon: place a house, tent, farm or chest for free, or call weather/animals | Building the world |
+| 5 | Summon: place a house, tent, farm or chest for free, or call weather/animals | Building the world (Life, see below, covers calling creatures) |
 | 6+ | Smite or reshape: strike enemies, move or remove boulders | Most god-like |
 
 Idea: later powers cost "divine energy" that refills slowly and faster as villages grow, so population matters.
@@ -43,6 +43,17 @@ anything that grows: a sprout, young tree, stump, young bush, young wild plant o
 second after the cast, with a vfx (`growth_vfx.gd`), and only one cast can be under way at a time. Range: anywhere visible.
 Targets implement `can_grow()` and `grow_now()`. Tests: `tests/test_growth_power.gd`.
 
+## Life (built)
+Fourth shard, the **Shard of Life**. Its button (key **L**) shows a list of creatures at the top right: rabbit, skeleton,
+goblin, wolf, villager, treant, golem (smallest first). Choose one (click, or the wheel over the list), then right-click
+land anywhere in view. The cast takes a time by size (rabbit 1 s, skeleton and goblin 1.5, wolf and villager 2, treant and
+golem 3) with a pink vfx, one cast at a time. Where they join: rabbits and wolves the nearest burrow or den (seen or not,
+without using up its own limit); villagers and goblins the nearest village of their kind in view, else a new village;
+treants, skeletons and golems have no grave, shard or tree, so they guard the spot where they appeared. The world's own
+limits do not apply; the player's do: alive spawns of one kind are capped (rabbit 30, skeleton 15, goblin 15, wolf 15,
+villager 15, treant 10, golem 8) and 100 in all; over a limit the oldest one fades away (no drops). Spawns that die free their
+slot. Tests: `tests/test_life_power.gd`.
+
 ## Druids and treants
 10% of the new villages (founded by a scout party) have a druid among their founders (and 10% a necromancer). A druid is a
 loner, like a necromancer. It roams, and casts the power of Growth with a 10 +- 2 s cooldown (one second per cast, with the
@@ -52,8 +63,8 @@ brain): it walks around where the tree stood and goes for whoever is chopping tr
 goblins). A treant drops what a tree drops; at most 30 treants. Tests: `tests/test_druid.gd`.
 
 ## Shortcuts and the cheat
-The powers that are activated have a key once unlocked: **E** explore mode (Sight) and **G** arms Growth (again, or Esc: put
-it away). The keys are drawn in the corner of the buttons. Time is always active (its buttons are just there, no key).
+The powers that are activated have a key once unlocked: **E** explore mode (Sight), **G** arms Growth and **L** arms Life (again, or Esc: put
+it away; one power is armed at a time). The keys are drawn in the corner of the buttons. Time is always active (its buttons are just there, no key).
 Cheat: **F8** unlocks every power at once. Handled in `main.gd` (`_power_key`); tests: `tests/test_power_keys.gd`.
 New activated powers should get a key and an entry there.
 

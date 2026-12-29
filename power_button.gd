@@ -7,8 +7,8 @@ signal toggled(power: String, on: bool)
 const BTN := Vector2(44, 34)
 const MARGIN := 12.0
 const SPEED_PANEL_W := 144.0 # width of speed_panel.gd
-const KEYS := {"growth": "G"} # the keyboard shortcuts (see main.gd)
-const HINTS := {"growth": "Right-click something that grows (Esc to cancel)"}
+const KEYS := {"growth": "G", "life": "L"} # the keyboard shortcuts (see main.gd)
+const HINTS := {"growth": "Right-click something that grows (Esc to cancel)", "life": "Choose a creature, then right-click the ground (Esc to cancel)"}
 
 var power := "growth"
 var slot := 1 # 0 would be where the explore button is
@@ -50,10 +50,15 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("ffd54f") if on else Color(0.75, 0.75, 0.8, 0.6), false, 3.0 if on else 1.5)
 	var col := Color("9be564") if not on else Color("c8ff8a")
 	var c := size / 2.0
-	# a sprout: stem and two leaves
-	draw_line(c + Vector2(0, 11), c + Vector2(0, -2), col, 3.0)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -2), c + Vector2(-11, -6), c + Vector2(-9, -12), c + Vector2(0, -6)]), col)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4), c + Vector2(10, -9), c + Vector2(11, -15), c + Vector2(0, -8)]), col)
+	if power == "life": # a heart
+		col = Color("ff6f8e") if not on else Color("ffb0c2")
+		draw_circle(c + Vector2(-5, -3), 6.0, col)
+		draw_circle(c + Vector2(5, -3), 6.0, col)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-10.5, 0), c + Vector2(10.5, 0), c + Vector2(0, 12)]), col)
+	else: # a sprout: stem and two leaves
+		draw_line(c + Vector2(0, 11), c + Vector2(0, -2), col, 3.0)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -2), c + Vector2(-11, -6), c + Vector2(-9, -12), c + Vector2(0, -6)]), col)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4), c + Vector2(10, -9), c + Vector2(11, -15), c + Vector2(0, -8)]), col)
 	draw_string(ThemeDB.fallback_font, Vector2(3, 11), KEYS.get(power, ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.6))
 	if on:
 		var font := ThemeDB.fallback_font

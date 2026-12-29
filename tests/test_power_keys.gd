@@ -15,6 +15,8 @@ func run() -> void:
 	main._unhandled_input(_key(KEY_E))
 	main._unhandled_input(_key(KEY_G))
 	check(not main.player.exploring and main.player.armed_power == "", "locked powers have no shortcuts")
+	main._unhandled_input(_key(KEY_L))
+	check(main.player.armed_power == "", "(L neither)")
 
 	# The cheat.
 	main._unhandled_input(_key(KEY_F8))
@@ -36,6 +38,15 @@ func run() -> void:
 	check(main.player.armed_power == "growth", "G arms Growth")
 	main._unhandled_input(_key(KEY_G))
 	check(main.player.armed_power == "", "and puts it away")
+
+	main._unhandled_input(_key(KEY_L))
+	check(main.player.armed_power == "life", "L arms Life")
+	main._unhandled_input(_key(KEY_G))
+	check(main.player.armed_power == "growth", "G arms Growth instead (one at a time)")
+	main._unhandled_input(_key(KEY_L))
+	check(main.player.armed_power == "life", "and L swaps back")
+	main._unhandled_input(_key(KEY_L))
+	check(main.player.armed_power == "", "L again puts it away")
 
 	# Not while dead.
 	main.player.dead = true

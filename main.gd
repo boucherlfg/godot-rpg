@@ -69,7 +69,7 @@ const SHRINE_OFFSET := Vector2(0, -130) # from the world centre (where the playe
 const SKELETON_SCALE := 3.0
 const GOLEM_SCALE := 3.5
 const SHARD_SCALE := 3.0
-const SHARD_POWERS := ["time", "sight", "growth"] # one shard each (see POWER_TEXT)
+const SHARD_POWERS := ["time", "sight", "growth", "life"] # one shard each (see POWER_TEXT)
 const SHARD_DIST_MIN := 1800.0 # from the shrine
 const SHARD_DIST_MAX := 9000.0
 const SHARD_SPACING := 1500.0 # from each other and from the starting villages
@@ -85,6 +85,11 @@ const SLOW_TICK := 0.4 # seconds between two updates of everything in the group 
 const NECRO_CHANCE := 0.10 # chance that a newly founded village has a necromancer
 const DRUID_CHANCE := 0.10 # ...and that it has a druid
 const MAX_TREANTS := 30 # druids stop waking trees up at this many
+# The power of Life: seconds a cast takes by size of the creature, and how many of each (alive, spawned by the player) are
+# allowed. Over a limit, the oldest one of that kind fades away. The world's own limits do not apply to them.
+const LIFE_TIME := {"rabbit": 1.0, "skeleton": 1.5, "goblin": 1.5, "wolf": 2.0, "villager": 2.0, "treant": 3.0, "golem": 3.0}
+const LIFE_CAPS := {"rabbit": 30, "skeleton": 15, "goblin": 15, "wolf": 15, "villager": 15, "treant": 10, "golem": 8}
+const LIFE_TOTAL_CAP := 100 # and over this many in all, the oldest of any kind fades away
 const SCOUT_POP := 10
 const SCOUT_PARTY := 5
 const SCOUT_SPACING := 160.0 # radius of the ring the scouts spread out on
@@ -134,6 +139,10 @@ var speed_panel: Control # the time buttons: unlocked by the shard of time
 var chest_panel: Control
 var explore_btn: Control
 var growth_btn: Control # arms the power of Growth
+var life_btn: Control # arms the power of Life
+var life_panel: Control # the list of creatures it can spawn
+var life_busy := false # a Life cast is under way
+var spawned: Array = [] # what the player spawned with Life, oldest first: {"node", "species"}
 var growth_busy := false # a cast is under way (it takes a second)
 var hud_group: Control # the HUD: hidden while the player is dead or has not spawned yet
 var relations: Node # how villagers and goblins feel about the player
@@ -212,12 +221,32 @@ func _ready() -> void:
 	hud_group.add_child(explore_btn)
 	growth_btn = preload("res://power_button.gd").new()
 	growth_btn.power = "growth"
-	growth_btn.toggled.connect(func(power, on): player.armed_power = power if on else "")
+	growth_btn.toggled.connect(func(power, on):
+		if on:
+			life_btn.set_on(false) # (one power is armed at a time)
+			player.armed_power = power
+		elif player.armed_power == power:
+			player.armed_power = "")
 	hud_group.add_child(growth_btn)
+	life_btn = preload("res://power_button.gd").new()
+	life_btn.power = "life"
+	life_btn.slot = 2
+	life_btn.toggled.connect(func(power, on):
+		life_panel.visible = on
+		if on:
+			growth_btn.set_on(false)
+			player.armed_power = power
+		elif player.armed_power == power:
+			player.armed_power = "")
+	hud_group.add_child(life_btn)
+	life_panel = preload("res://life_panel.gd").new()
+	life_panel.world = self
+	hud_group.add_child(life_panel)
 	player.health_changed.connect(func():
 		if player.dead:
 			explore_btn.set_on(false)
-			growth_btn.set_on(false))
+			growth_btn.set_on(false)
+			life_btn.set_on(false))
 	player.power_gained.connect(_on_power_gained)
 	_apply_powers()
 	hud.drop_requested.connect(_on_inventory_drop)
@@ -276,8 +305,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and _power_key(event.keycode):
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and growth_btn.on:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and (growth_btn.on or life_btn.on):
 		growth_btn.set_on(false) # Esc puts the armed power away
+		life_btn.set_on(false)
 		return
 	if not player.exploring:
 		return
@@ -303,9 +333,12 @@ func _apply_powers() -> void:
 	growth_btn.visible = player.powers.has("growth")
 	if not growth_btn.visible:
 		growth_btn.set_on(false)
+	life_btn.visible = player.powers.has("life")
+	if not life_btn.visible:
+		life_btn.set_on(false)
 
 
-const POWER_TEXT := {"time": "You regained the power over Time", "sight": "You regained the power of Sight", "growth": "You regained the power of Growth"}
+const POWER_TEXT := {"time": "You regained the power over Time", "sight": "You regained the power of Sight", "growth": "You regained the power of Growth", "life": "You regained the power of Life"}
 
 
 func _on_power_gained(power: String) -> void:
@@ -343,7 +376,7 @@ func unlock_all_powers() -> void:
 
 
 ## Keyboard shortcuts for the powers (once unlocked) and the cheat. Returns whether the key was used.
-##   E: explore mode (Sight)   G: Growth   F8: unlock every power.   Time has no key: its buttons are always there.
+##   E: explore mode (Sight)   G: Growth   L: Life   F8: unlock every power.   Time has no key: its buttons are always there.
 func _power_key(key: int) -> bool:
 	if key == KEY_F8:
 		unlock_all_powers()
@@ -359,6 +392,10 @@ func _power_key(key: int) -> bool:
 			if growth_btn.visible:
 				growth_btn.set_on(not growth_btn.on)
 				return true
+		KEY_L:
+			if life_btn.visible:
+				life_btn.set_on(not life_btn.on)
+				return true
 	return false
 
 
@@ -369,6 +406,8 @@ func cast_power(power: String, p: Vector2) -> void:
 	match power:
 		"growth":
 			_cast_growth(p)
+		"life":
+			_cast_life(p)
 
 
 ## Growth: whatever grows at p (a tree, a stump, a bush, a plant, a crop in a field) is fully grown one second later,
@@ -407,22 +446,174 @@ func grow_with_vfx(target: Node2D, awaken := false, done := Callable()) -> void:
 func awaken_tree(tree: Node2D) -> Node2D:
 	if not tree.is_mature_tree() or get_tree().get_nodes_in_group("treants").size() >= MAX_TREANTS:
 		return null
-	var spot := Node2D.new() # the treant's "home": where the tree stood
-	spot.position = tree.position
-	add_child(spot)
-	var treant := TreantScript.new()
-	treant.home = spot
-	treant.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	treant.scale = Vector2(TREE_SCALE, TREE_SCALE)
-	treant.position = tree.position
-	treant.died.connect(_on_animal_died)
-	treant.tree_exited.connect(func(): if is_instance_valid(spot): spot.queue_free())
+	var treant := _make_treant_at(tree.position)
 	_unreserve(tree.position)
 	for g in ["trees", "slow"]:
 		tree.remove_from_group(g)
 	tree.queue_free()
+	return treant
+
+
+## A home for a treant, skeleton or golem that has no grave, shard or tree: an invisible marker that goes away with it.
+func _marker_for(creature: Node2D, at: Vector2) -> Node2D:
+	var spot := Node2D.new()
+	spot.position = at
+	add_child(spot)
+	creature.tree_exited.connect(func(): if is_instance_valid(spot): spot.queue_free())
+	return spot
+
+
+## A treant standing at `at`, walking around there and guarding the trees near it.
+func _make_treant_at(at: Vector2) -> Node2D:
+	var treant := TreantScript.new()
+	treant.home = _marker_for(treant, at)
+	treant.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	treant.scale = Vector2(TREE_SCALE, TREE_SCALE)
+	treant.position = at
+	treant.died.connect(_on_animal_died)
 	add_child(treant)
 	return treant
+
+
+## A skeleton with no grave: it guards the spot where it appeared.
+func _make_skeleton_at(at: Vector2) -> Node2D:
+	var skeleton := SkeletonScript.new()
+	skeleton.home = _marker_for(skeleton, at)
+	skeleton.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	skeleton.scale = Vector2(SKELETON_SCALE, SKELETON_SCALE)
+	skeleton.offset = Vector2(0, -7)
+	skeleton.position = at
+	skeleton.died.connect(_on_animal_died)
+	skeleton.buried.connect(_on_skeleton_buried)
+	add_child(skeleton)
+	return skeleton
+
+
+## A golem with no shard: it guards the spot where it appeared.
+func _make_golem_at(at: Vector2) -> Node2D:
+	var golem := GolemScript.new()
+	golem.home = _marker_for(golem, at)
+	golem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	golem.scale = Vector2(GOLEM_SCALE, GOLEM_SCALE)
+	golem.offset = Vector2(0, -7)
+	golem.position = at
+	golem.died.connect(_on_animal_died)
+	add_child(golem)
+	return golem
+
+
+# --- the power of Life --------------------------------------------------------------------------------
+
+## Life: the creature chosen in the list is spawned at p after LIFE_TIME[creature] seconds (with a vfx), anywhere on land
+## the player can see. One cast at a time.
+func _cast_life(p: Vector2) -> void:
+	if life_busy or not Terrain.allows("other", p):
+		return
+	var species: String = life_panel.choice
+	life_busy = true
+	var vfx := preload("res://growth_vfx.gd").new()
+	vfx.position = p
+	vfx.duration = LIFE_TIME[species]
+	vfx.main_col = Color(1.0, 0.5, 0.62)
+	vfx.light_col = Color(1.0, 0.85, 0.9)
+	add_child(vfx)
+	vfx.finished.connect(func():
+		life_busy = false
+		spawn_life(species, p))
+
+
+## Spawns a creature of `species` at p for the player (no world limits; the player's own limits apply). Returns it, or null.
+func spawn_life(species: String, p: Vector2) -> Node2D:
+	var node: Node2D = null
+	match species:
+		"rabbit": # a rabbit joins the nearest burrow, a wolf the nearest den: seen or not
+			var burrow := _nearest_of("burrows", p)
+			if burrow != null:
+				node = _spawn_rabbit(burrow, p, false)
+		"wolf":
+			var den := _nearest_of("dens", p)
+			if den != null:
+				node = _spawn_wolf(den, p, false)
+		"villager", "goblin": # people join the nearest village of their kind in view, else found a new one
+			var village := _visible_village(species, p)
+			node = _add_folk(p, species, village if village >= 0 else new_village(species), village < 0)
+		"treant":
+			node = _make_treant_at(p)
+		"skeleton":
+			node = _make_skeleton_at(p)
+		"golem":
+			node = _make_golem_at(p)
+	if node != null:
+		spawned.append({"node": node, "species": species})
+		_enforce_life_limits(species)
+	return node
+
+
+func _nearest_of(group: String, p: Vector2) -> Node2D:
+	var best: Node2D = null
+	var best_d := INF
+	for n in get_tree().get_nodes_in_group(group):
+		var d := p.distance_squared_to(n.position)
+		if d < best_d:
+			best_d = d
+			best = n
+	return best
+
+
+## The village of `species` nearest to p among those in view (a member or a home on screen); -1 if there is none.
+## `view` is the world rectangle that counts as in view (the screen, by default).
+func _visible_village(species: String, p: Vector2, view := Rect2()) -> int:
+	if view.size == Vector2.ZERO:
+		view = get_viewport().get_canvas_transform().affine_inverse() * Rect2(Vector2.ZERO, get_viewport_rect().size)
+	var best := -1
+	var best_d := INF
+	var seen: Array[Node2D] = []
+	for n in get_tree().get_nodes_in_group("folk"):
+		seen.append(n)
+	for h in get_tree().get_nodes_in_group(Data.prop(species).home_group):
+		seen.append(h)
+	for n in seen:
+		if n.village >= 0 and village_species.get(n.village, "") == species and view.has_point(n.position):
+			var d := p.distance_squared_to(n.position)
+			if d < best_d:
+				best_d = d
+				best = n.village
+	return best
+
+
+## The creatures the player spawned that are still alive, oldest first (of one species, or all with "").
+func life_alive(species := "") -> Array:
+	spawned = spawned.filter(func(e): return is_instance_valid(e["node"]) and not e["node"].is_queued_for_deletion() and not e["node"].get("cleared"))
+	return spawned.filter(func(e): return species == "" or e["species"] == species)
+
+
+func life_count(species := "") -> int:
+	return life_alive(species).size()
+
+
+## Over the limit of its kind, or the total: the oldest spawns fade away.
+func _enforce_life_limits(species: String) -> void:
+	var same := life_alive(species)
+	while same.size() > LIFE_CAPS[species]:
+		_fade_away(same.pop_front()["node"])
+	var all := life_alive()
+	while all.size() > LIFE_TOTAL_CAP:
+		_fade_away(all.pop_front()["node"])
+
+
+## A creature leaves the world quietly (it is not killed: no drops): it fades out and is gone.
+func _fade_away(node: Node2D) -> void:
+	if "cleared" in node:
+		node.cleared = true
+	if node.has_method("_release"):
+		node._release()
+	for g in node.get_groups():
+		if not str(g).begins_with("_"): # (the engine's own groups stay)
+			node.remove_from_group(g)
+	node.set_process(false)
+	var tw := node.create_tween()
+	tw.tween_property(node, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(node.queue_free)
 
 
 func _on_tree_chopped(tree: Node2D) -> void:
@@ -744,16 +935,18 @@ func _add_burrow(p: Vector2) -> Node2D:
 
 
 ## A rabbit pops out next to the burrow.
-func _spawn_rabbit(burrow: Node2D) -> void:
+func _spawn_rabbit(burrow: Node2D, at := Vector2.INF, tracked := true) -> Node2D:
 	var rabbit := RabbitScript.new()
 	rabbit.home = burrow
 	rabbit.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	rabbit.scale = Vector2(RABBIT_SCALE, RABBIT_SCALE)
 	rabbit.offset = Vector2(0, -7) # 16px-tall art, feet on the node origin
-	rabbit.position = burrow.position + Vector2(randf_range(-36, 36), randf_range(14, 30))
+	rabbit.position = at if at != Vector2.INF else burrow.position + Vector2(randf_range(-36, 36), randf_range(14, 30))
 	add_child(rabbit)
 	rabbit.died.connect(_on_animal_died)
-	burrow.rabbits.append(rabbit)
+	if tracked: # (rabbits the player spawned do not count against the burrow's own limit)
+		burrow.rabbits.append(rabbit)
+	return rabbit
 
 
 ## How many graves lie within GRAVE_RADIUS of p.
@@ -852,16 +1045,18 @@ func _add_den(p: Vector2) -> Node2D:
 	return den
 
 
-func _spawn_wolf(den: Node2D) -> void:
+func _spawn_wolf(den: Node2D, at := Vector2.INF, tracked := true) -> Node2D:
 	var wolf := WolfScript.new()
 	wolf.home = den
 	wolf.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	wolf.scale = Vector2(WOLF_SCALE, WOLF_SCALE)
 	wolf.offset = Vector2(0, -7)
-	wolf.position = den.position + Vector2(randf_range(-40, 40), randf_range(16, 34))
+	wolf.position = at if at != Vector2.INF else den.position + Vector2(randf_range(-40, 40), randf_range(16, 34))
 	wolf.died.connect(_on_animal_died)
 	add_child(wolf)
-	den.wolves.append(wolf)
+	if tracked:
+		den.wolves.append(wolf)
+	return wolf
 
 
 ## A rabbit or wolf was killed: it drops what its data file says (meat, bones, fur).
