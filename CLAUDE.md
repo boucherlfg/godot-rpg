@@ -2,6 +2,10 @@
 
 A survival / village sandbox. Pushing to `main` runs the "Build and deploy" workflow (tests, Web export, GitHub Pages).
 
+## Overview
+A one-page summary of the whole game is in [docs/design-overview.md](docs/design-overview.md); keep it up to date when a
+feature is added or changed.
+
 ## Planned direction
 The theme and the next big feature are described in [docs/design-shards.md](docs/design-shards.md): the player is a fallen
 god, shards of their powers are scattered in the world and guarded by living rocks, and collecting shards gives powers back
