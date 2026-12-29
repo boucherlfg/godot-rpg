@@ -97,6 +97,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			right_click(get_global_mouse_position())
 
 
+## Stops walking (a long press on a touch screen undoes the tap that began it).
+func stop_moving() -> void:
+	holding = false
+	moving = false
+	target = position
+
+
 ## A right click at world point p: casts the armed power, or else acts on what is there (see _try_attack).
 func right_click(p: Vector2) -> void:
 	if armed_power != "":

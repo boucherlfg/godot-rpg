@@ -22,6 +22,8 @@ from survival sandbox (axe, pickaxe, chests) towards a god sim (time, sight, cre
   plant, fight (sword: 4 hits a swing), feed animals and villagers (heals them), help build.
 - Own **chests**: craft, place, open by standing next to them, drag items in, right-click to take apart.
 - Dying wakes you at the shrine and calms every grudge.
+- **Touch screens:** tap to walk; hold a finger still for half a second (a ring fills) to do what a right click does: interact,
+  attack, pick up, eat, open, cast the armed power. Dragging cancels it.
 
 ## People: villagers and goblins
 - One AI for both (data-driven per species): gather, hunt, forage, build homes (4 people each), chests and (villagers)

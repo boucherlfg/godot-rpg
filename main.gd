@@ -140,6 +140,7 @@ var cam: Camera2D
 var speed_panel: Control # the time buttons: unlocked by the shard of time
 var chest_panel: Control
 var explore_btn: Control
+var long_press: Control # touch: hold a finger still to right click
 var creation_btn: Control # arms the power of Creation (grow what is immature, or place a prop)
 var creation_panel: Control # what it does: grow, or which prop to place
 var life_btn: Control # arms the power of Life
@@ -271,6 +272,9 @@ func _ready() -> void:
 	start_menu.spawned.connect(player.respawn) # the player appears at the shrine
 	layer.add_child(start_menu) # on top of everything: the world waits for Spawn
 	layer.add_child(preload("res://fps_label.gd").new()) # debug readout, always visible
+	long_press = preload("res://long_press.gd").new() # on touch screens a long press is the right click
+	long_press.fired.connect(func(_p): player.stop_moving())
+	layer.add_child(long_press)
 	add_child(layer)
 
 	_spawn_trees(player.position)
