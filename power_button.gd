@@ -7,10 +7,10 @@ signal toggled(power: String, on: bool)
 const BTN := Vector2(44, 34)
 const MARGIN := 12.0
 const SPEED_PANEL_W := 144.0 # width of speed_panel.gd
-const KEYS := {"growth": "G", "life": "L"} # the keyboard shortcuts (see main.gd)
-const HINTS := {"growth": "Right-click something that grows (Esc to cancel)", "life": "Choose a creature, then right-click the ground (Esc to cancel)"}
+const KEYS := {"creation": "G", "life": "L"} # the keyboard shortcuts (see main.gd)
+const HINTS := {"creation": "Right-click: grow something immature, or place the chosen prop (Esc to cancel)", "life": "Choose a creature, then right-click the ground (Esc to cancel)"}
 
-var power := "growth"
+var power := "creation"
 var slot := 1 # 0 would be where the explore button is
 var on := false
 

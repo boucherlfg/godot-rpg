@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cn1ay0cjrvjeh"
-path="res://.godot/imported/shard_growth.png-b41a2a619d1f8f99165eac4a5e1cca2f.ctex"
+uid="uid://dxg32cwkjpq7e"
+path="res://.godot/imported/shard_creation.png-2af03c6a6f3d4bf6b30f55f83563a2c9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/shard_growth.png"
-dest_files=["res://.godot/imported/shard_growth.png-b41a2a619d1f8f99165eac4a5e1cca2f.ctex"]
+source_file="res://assets/shard_creation.png"
+dest_files=["res://.godot/imported/shard_creation.png-2af03c6a6f3d4bf6b30f55f83563a2c9.ctex"]
 
 [params]
 

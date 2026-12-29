@@ -9,10 +9,10 @@ const RESPAWN_MAX := 120.0
 const TEXTURES := {
 	"time": preload("res://assets/shard_time.png"),
 	"sight": preload("res://assets/shard_sight.png"),
-	"growth": preload("res://assets/shard_growth.png"),
+	"creation": preload("res://assets/shard_creation.png"),
 	"life": preload("res://assets/shard_life.png"),
 }
-const NAMES := {"time": "Shard of Time", "sight": "Shard of Sight", "growth": "Shard of Growth", "life": "Shard of Life"}
+const NAMES := {"time": "Shard of Time", "sight": "Shard of Sight", "creation": "Shard of Creation", "life": "Shard of Life"}
 
 var power := "time"
 var cleared := false # taken

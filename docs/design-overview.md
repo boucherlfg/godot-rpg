@@ -5,7 +5,7 @@
 ## Premise
 You were a god. You made this world, found it so interesting that you became one of its inhabitants, and lost your powers.
 Shards of them lie scattered across the island, guarded by living rocks. Taking a shard gives a power back: the game goes
-from survival sandbox (axe, pickaxe, chests) towards a god sim (time, sight, growth, life). Details: `design-shards.md`.
+from survival sandbox (axe, pickaxe, chests) towards a god sim (time, sight, creation, life). Details: `design-shards.md`.
 
 ## The world
 - **Island group**, 400 x 400 tiles (25,600 px), made from multi-octave Perlin noise: sea around the edges, beaches, then
@@ -32,7 +32,7 @@ from survival sandbox (axe, pickaxe, chests) towards a god sim (time, sight, gro
 - **Relations with you** (and with wolves and skeletons) are one system: attacks lower it, hostility fades; feeding and
   helping build raise it above neutral.
 - **Roles from a founding party:** 10% a *necromancer* (loner, hooded purple cape, frail; turns human bones into graves),
-  10% a *druid* (loner, skins and antler helm; casts Growth every 10 +- 2 s, grows ungrown things first, otherwise wakes a
+  10% a *druid* (loner, skins and antler helm; casts the grow side of Creation every 10 +- 2 s, grows ungrown things first, otherwise wakes a
   mature tree as a *treant* that guards trees from choppers).
 
 ## Wildlife and the dead
@@ -41,13 +41,13 @@ from survival sandbox (axe, pickaxe, chests) towards a god sim (time, sight, gro
   villages that suffer skeleton attacks wreck their graves.
 
 ## The shards and powers
-Four shards, each guarded by 3 golems (skeleton brain, drop boulder loot, respawn 60-120 s while the shard is there).
+Four shards (Time, Sight, Creation, Life), each guarded by 3 golems (skeleton brain, drop boulder loot, respawn 60-120 s while the shard is there).
 
 | Power | Shard | How it works |
 |---|---|---|
 | Time | Time | Freeze / play / fast-forward buttons (always active once unlocked) |
 | Sight | Sight | Explore mode: drag to pan, wheel to zoom (key **E**) |
-| Growth | Growth | Arm (**G**), right-click anything that grows; fully grown 1 s later, with a vfx |
+| Creation | Creation | Arm (**G**): with nothing chosen, right-click anything immature and it is fully grown 1 s later; or choose a prop (plant, bush, berry bush, grave, tree, boulder) and right-click a legal spot to place it (1-2 s). Growth merged into this |
 | Life | Life | Arm (**L**), pick a creature from a list, right-click land; cast time by size (1-3 s); creatures join the nearest burrow/den/village or guard their spot; per-kind limits and 100 total, the oldest fades |
 
 Cheat: **F8** unlocks every power.

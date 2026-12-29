@@ -37,10 +37,10 @@ func run() -> void:
 	check(order.all(func(sp): return main.LIFE_CAPS.has(sp) and main.LIFE_TIME.has(sp)), "every creature has a time and a limit")
 
 	# The button, the list and the key.
-	main.growth_btn.visible = true
-	main.growth_btn.set_on(true)
+	main.creation_btn.visible = true
+	main.creation_btn.set_on(true)
 	main.life_btn.set_on(true)
-	check(main.player.armed_power == "life" and main.life_panel.visible and not main.growth_btn.on, "arming Life shows the list and puts Growth away")
+	check(main.player.armed_power == "life" and main.life_panel.visible and not main.creation_btn.on, "arming Life shows the list and puts Growth away")
 	check(main.life_panel.choice == "rabbit", "the first choice is the rabbit")
 	main.life_panel.select("wolf")
 	check(main.life_panel.choice == "wolf", "clicking a creature chooses it")

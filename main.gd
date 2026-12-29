@@ -69,7 +69,7 @@ const SHRINE_OFFSET := Vector2(0, -130) # from the world centre (where the playe
 const SKELETON_SCALE := 3.0
 const GOLEM_SCALE := 3.5
 const SHARD_SCALE := 3.0
-const SHARD_POWERS := ["time", "sight", "growth", "life"] # one shard each (see POWER_TEXT)
+const SHARD_POWERS := ["time", "sight", "creation", "life"] # one shard each (see POWER_TEXT)
 const SHARD_DIST_MIN := 1800.0 # from the shrine
 const SHARD_DIST_MAX := 9000.0
 const SHARD_SPACING := 1500.0 # from each other and from the starting villages
@@ -87,6 +87,8 @@ const DRUID_CHANCE := 0.10 # ...and that it has a druid
 const MAX_TREANTS := 30 # druids stop waking trees up at this many
 # The power of Life: seconds a cast takes by size of the creature, and how many of each (alive, spawned by the player) are
 # allowed. Over a limit, the oldest one of that kind fades away. The world's own limits do not apply to them.
+# The power of Creation: seconds a prop takes to appear (by size). Growing an immature thing takes a second.
+const PROP_TIME := {"plant": 1.0, "bush": 1.0, "berry_bush": 1.0, "grave": 1.5, "tree": 2.0, "boulder": 2.0}
 const LIFE_TIME := {"rabbit": 1.0, "skeleton": 1.5, "goblin": 1.5, "wolf": 2.0, "villager": 2.0, "treant": 3.0, "golem": 3.0}
 const LIFE_CAPS := {"rabbit": 30, "skeleton": 15, "goblin": 15, "wolf": 15, "villager": 15, "treant": 10, "golem": 8}
 const LIFE_TOTAL_CAP := 100 # and over this many in all, the oldest of any kind fades away
@@ -138,12 +140,13 @@ var cam: Camera2D
 var speed_panel: Control # the time buttons: unlocked by the shard of time
 var chest_panel: Control
 var explore_btn: Control
-var growth_btn: Control # arms the power of Growth
+var creation_btn: Control # arms the power of Creation (grow what is immature, or place a prop)
+var creation_panel: Control # what it does: grow, or which prop to place
 var life_btn: Control # arms the power of Life
 var life_panel: Control # the list of creatures it can spawn
 var life_busy := false # a Life cast is under way
 var spawned: Array = [] # what the player spawned with Life, oldest first: {"node", "species"}
-var growth_busy := false # a cast is under way (it takes a second)
+var creation_busy := false # a cast is under way
 var hud_group: Control # the HUD: hidden while the player is dead or has not spawned yet
 var relations: Node # how villagers and goblins feel about the player
 var clock := 0.0
@@ -219,22 +222,26 @@ func _ready() -> void:
 	explore_btn = preload("res://explore_button.gd").new()
 	explore_btn.toggled.connect(_set_explore)
 	hud_group.add_child(explore_btn)
-	growth_btn = preload("res://power_button.gd").new()
-	growth_btn.power = "growth"
-	growth_btn.toggled.connect(func(power, on):
+	creation_btn = preload("res://power_button.gd").new()
+	creation_btn.power = "creation"
+	creation_btn.toggled.connect(func(power, on):
+		creation_panel.visible = on
 		if on:
 			life_btn.set_on(false) # (one power is armed at a time)
 			player.armed_power = power
 		elif player.armed_power == power:
 			player.armed_power = "")
-	hud_group.add_child(growth_btn)
+	hud_group.add_child(creation_btn)
+	creation_panel = preload("res://creation_panel.gd").new()
+	creation_panel.world = self
+	hud_group.add_child(creation_panel)
 	life_btn = preload("res://power_button.gd").new()
 	life_btn.power = "life"
 	life_btn.slot = 2
 	life_btn.toggled.connect(func(power, on):
 		life_panel.visible = on
 		if on:
-			growth_btn.set_on(false)
+			creation_btn.set_on(false)
 			player.armed_power = power
 		elif player.armed_power == power:
 			player.armed_power = "")
@@ -245,7 +252,7 @@ func _ready() -> void:
 	player.health_changed.connect(func():
 		if player.dead:
 			explore_btn.set_on(false)
-			growth_btn.set_on(false)
+			creation_btn.set_on(false)
 			life_btn.set_on(false))
 	player.power_gained.connect(_on_power_gained)
 	_apply_powers()
@@ -305,8 +312,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and _power_key(event.keycode):
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and (growth_btn.on or life_btn.on):
-		growth_btn.set_on(false) # Esc puts the armed power away
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and (creation_btn.on or life_btn.on):
+		creation_btn.set_on(false) # Esc puts the armed power away
 		life_btn.set_on(false)
 		return
 	if not player.exploring:
@@ -330,15 +337,15 @@ func _apply_powers() -> void:
 	explore_btn.visible = player.powers.has("sight")
 	if not explore_btn.visible:
 		explore_btn.set_on(false)
-	growth_btn.visible = player.powers.has("growth")
-	if not growth_btn.visible:
-		growth_btn.set_on(false)
+	creation_btn.visible = player.powers.has("creation")
+	if not creation_btn.visible:
+		creation_btn.set_on(false)
 	life_btn.visible = player.powers.has("life")
 	if not life_btn.visible:
 		life_btn.set_on(false)
 
 
-const POWER_TEXT := {"time": "You regained the power over Time", "sight": "You regained the power of Sight", "growth": "You regained the power of Growth", "life": "You regained the power of Life"}
+const POWER_TEXT := {"time": "You regained the power over Time", "sight": "You regained the power of Sight", "creation": "You regained the power of Creation", "life": "You regained the power of Life"}
 
 
 func _on_power_gained(power: String) -> void:
@@ -376,7 +383,7 @@ func unlock_all_powers() -> void:
 
 
 ## Keyboard shortcuts for the powers (once unlocked) and the cheat. Returns whether the key was used.
-##   E: explore mode (Sight)   G: Growth   L: Life   F8: unlock every power.   Time has no key: its buttons are always there.
+##   E: explore mode (Sight)   G: Creation   L: Life   F8: unlock every power.   Time has no key: its buttons are always there.
 func _power_key(key: int) -> bool:
 	if key == KEY_F8:
 		unlock_all_powers()
@@ -389,8 +396,8 @@ func _power_key(key: int) -> bool:
 				explore_btn.set_on(not explore_btn.on)
 				return true
 		KEY_G:
-			if growth_btn.visible:
-				growth_btn.set_on(not growth_btn.on)
+			if creation_btn.visible:
+				creation_btn.set_on(not creation_btn.on)
 				return true
 		KEY_L:
 			if life_btn.visible:
@@ -404,16 +411,70 @@ func _power_key(key: int) -> bool:
 ## The power `power` (armed with its button) is cast at world point p.
 func cast_power(power: String, p: Vector2) -> void:
 	match power:
-		"growth":
-			_cast_growth(p)
+		"creation":
+			_cast_creation(p)
 		"life":
 			_cast_life(p)
 
 
-## Growth: whatever grows at p (a tree, a stump, a bush, a plant, a crop in a field) is fully grown one second later,
+## Creation: with nothing chosen in the list, whatever is immature at p grows up (see _cast_creation_grow); with a prop
+## chosen, the prop appears at p after its time, if p is a legal spot. One cast at a time.
+func _cast_creation(p: Vector2) -> void:
+	if creation_busy:
+		return
+	var kind: String = creation_panel.choice
+	if kind == "":
+		_cast_creation_grow(p)
+		return
+	if not prop_legal(kind, p):
+		return
+	creation_busy = true
+	var vfx := preload("res://growth_vfx.gd").new()
+	vfx.position = p
+	vfx.duration = PROP_TIME[kind]
+	add_child(vfx)
+	vfx.finished.connect(func():
+		creation_busy = false
+		if prop_legal(kind, p): # (nothing else took the spot meanwhile)
+			place_prop(kind, p))
+
+
+## Whether a prop of this kind may be placed at p: the terrain it needs, room around it and inside the world.
+func prop_legal(kind: String, p: Vector2) -> bool:
+	var rule: String = {"tree": "grows", "bush": "grows", "berry_bush": "grows", "plant": "grows", "boulder": "rock", "grave": "other"}[kind]
+	var spacing: float = {"tree": TREE_SPACING, "boulder": BOULDER_SPACING, "bush": BUSH_SPACING, "berry_bush": BUSH_SPACING, "plant": WILD_SPACING, "grave": 40.0}[kind]
+	if not Rect2(40, 90, WORLD_SIZE.x - 80, WORLD_SIZE.y - 110).has_point(p) or not Terrain.allows(rule, p):
+		return false
+	if kind == "grave":
+		return grave_room(p) and grave_room(_grave_spot(p))
+	return _is_free(p, spacing)
+
+
+## Puts a finished prop at p (a mature tree, a ripe plant, a berry bush...). Returns it, or null if the spot is not legal.
+func place_prop(kind: String, p: Vector2) -> Node2D:
+	if not prop_legal(kind, p):
+		return null
+	if kind == "grave":
+		return _add_grave(_grave_spot(p), true)
+	_reserve(p)
+	match kind:
+		"tree":
+			return _add_tree(p)
+		"boulder":
+			return _add_boulder(p)
+		"bush":
+			return _add_bush(p, BushScript.Stage.BUSH)
+		"berry_bush":
+			return _add_bush(p, BushScript.Stage.BERRY)
+		"plant":
+			return _add_plant(p, PlantScript.pick_random_veg(), PlantScript.RIPE_STAGE)
+	return null
+
+
+## Growing: whatever grows at p (a tree, a stump, a bush, a plant, a crop in a field) is fully grown one second later,
 ## wherever the player can see it. Only one cast at a time: the second it takes is the cost.
-func _cast_growth(p: Vector2) -> void:
-	if growth_busy:
+func _cast_creation_grow(p: Vector2) -> void:
+	if creation_busy:
 		return
 	var best: Node2D = null
 	for group in ["trees", "bushes", "plants"]:
@@ -422,8 +483,8 @@ func _cast_growth(p: Vector2) -> void:
 				best = n
 	if best == null:
 		return
-	growth_busy = true
-	grow_with_vfx(best, false, func(): growth_busy = false)
+	creation_busy = true
+	grow_with_vfx(best, false, func(): creation_busy = false)
 
 
 ## The power of Growth works on `target`: the vfx plays for a second, then it grows (or, with `awaken`, a mature tree wakes
